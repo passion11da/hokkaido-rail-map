@@ -561,7 +561,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     const gc_ = sc.gentle || (sc.gentle = {}), GE = [0, .087, .212, .424, .85, 2];
     const gentle = (i, km) => {
       const a = ci(i), q = a * 2 + side; let G = gc_[q];
-      if (!G) { G = gc_[q] = [Math.min(sc.elev[a * 17], sc.rail[a] + 1)]; for (let k = 0; k < 5; k++) { const l = sc.land[a * 14 + side * 7 + k]; G.push(G[k] + (k === 4 ? 1 : l === 'p' || l === 'l' || l === 'S' ? .008 : l === 'b' ? .055 : l === 'f' ? .07 : l === 'w' ? [.13, .3, .5, .8][k] : [.07, .11, .15, .2][k]) * (GE[k + 1] - GE[k]) * 1000); } }
+      if (!G) { G = gc_[q] = [Math.min(sc.elev[a * 17], sc.rail[a] + 1)]; for (let k = 0; k < 5; k++) { const l = sc.land[a * 14 + side * 7 + k]; G.push(G[k] + (k === 4 ? 1 : l === 'p' || l === 'l' || l === 'S' ? .008 : l === 'b' ? .055 : l === 'f' ? .07 : l === 'w' ? [.1, .12, .2, .45][k] : [.07, .11, .15, .2][k]) * (GE[k + 1] - GE[k]) * 1000); } }
       let k = 0; while (k < 4 && km > GE[k + 1]) k++; return G[k] + (G[k + 1] - G[k]) * (km - GE[k]) / (GE[k + 1] - GE[k]);
     };
     const elevAt = (i, km) => {                                       

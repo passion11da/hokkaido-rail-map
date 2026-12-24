@@ -123,7 +123,7 @@
   const ROAD = (G, cls) => G.se.snow ? (cls === 1 || cls === 4 ? [176, 182, 192] : [206, 212, 222]) : cls === 3 && G.nr < .35 ? [150, 138, 116] : [104, 106, 108];
    
   const crossI = (x, side, d, step) => { const t = Math.tan(x[4] * Math.PI / 180), al = Math.abs(t) > 50 ? 0 : d / t; return (x[0] + (side ? -al : al)) / step; };
-  const REACH = .26, taper = d => 1 - .72 * clamp((d - .19) / .07, 0, 1);    
+  const REACH = .26, taper = d => 1 - .25 * clamp((d - .19) / .07, 0, 1);    
   const GRASS = se => se.snow ? [226, 232, 242] : se.late ? [126, 112, 70] : se.autumn ? [128, 122, 66] : [98, 124, 62];
    
   const roadD = (rs, r, u) => {
@@ -235,12 +235,18 @@
   const DG = .0068, WALL = d => { const u = clamp((.034 - d) / .019, 0, 1); return u * u * (3 - 2 * u); };
   const gateGeo = (G, x) => {
     const yg = Math.min(G.H - 10, py1(G, .0095)), hw = WM[x[2]] / 2000 / Math.max(.5, Math.abs(Math.sin(x[4] * Math.PI / 180))) / G.step, I = d => crossI(x, G.side, d, G.step), g = d => G.yAt(I(d), Math.max(d, .0125));
-    const Y = d => { const u = WALL(d), r = G.hz + (yg - G.hz) * DG / d; return u >= 1 ? r : g(d) * (1 - u) + r * u; }; return { yg, hw, I, g, Y };
+     
+    let d0 = .034, up = 0; const i0 = I(.03); for (const r of G.M.p[G.side]) if (i0 >= r[0] - 1 && i0 <= r[1] + 1) { const q = roadD(G.M.p[G.side], r, i0); if (q === null || q > .04) continue; const e = Math.max(.0125, q - WM[Math.max(2, r[4])] / 2000); if (e < d0) { d0 = e; up = lift(G, g(e), e); } }    
+    const y0 = Math.min(g(d0) - up, G.H + 40), low = y0 - G.hz > (yg - G.hz) * DG / d0;
+     
+    const Y = low ? d => y0 + (Math.max(yg, y0 + 6) - y0) * (1 / d - 1 / d0) / (1 / DG - 1 / d0) : d => { const u = WALL(d), r = G.hz + (yg - G.hz) * DG / d; return u >= 1 ? r : g(d) * (1 - u) + r * u; };
+    const D = low ? d => Math.max(.004, .034 * (g(.034) - G.hz) / (Y(d) - G.hz)) : d => d, X = (d, off) => { const e = D(d); return G.px(I(e) + off, e); };
+    return { yg: low ? Math.max(yg, y0 + 6) : yg, hw, I, g, Y, D, X, d0, sg: Math.sqrt(DG * D(DG)) };
   };
    
   function ramp(G, x) {
     const { c, px, f, W, H, se } = G, T = gateGeo(G, x), pts = []; let lo = 1e9, hi = -1e9;
-    for (const d of [.034, .029, .0245, .021, .018, .015, .0125, .0105, .009, .0078, DG, .006, .0052]) { const i = T.I(d), y = T.Y(d); pts.push([px(i - T.hw, d), y, px(i + T.hw, d), y, d]); lo = Math.min(lo, pts[pts.length - 1][0], pts[pts.length - 1][2]); hi = Math.max(hi, pts[pts.length - 1][0], pts[pts.length - 1][2]); if (y > H + 40) break; }
+    for (const d of [T.d0, .029, .0245, .021, .018, .015, .0125, .0105, .009, .0078, DG, .006, .0052]) { if (pts.length && d >= T.d0) continue; const y = T.Y(d); pts.push([T.X(d, -T.hw), y, T.X(d, T.hw), y, T.D(d)]); lo = Math.min(lo, pts[pts.length - 1][0], pts[pts.length - 1][2]); hi = Math.max(hi, pts[pts.length - 1][0], pts[pts.length - 1][2]); if (y > H + 40) break; }
     if (hi < -200 || lo > W + 200) return;
     const gr = GRASS(se), k = colOf(G, .015), em = se.snow ? 1 : 0;
     for (const o of [0, 2]) {    
@@ -249,7 +255,7 @@
     }
     G.nr = hash(Math.round(x[0] * 100), 1510); paintRoad(G, pts, .015, x[1], x[2] >= 3);
      
-    { const d = .0098, i = T.I(d), y = T.Y(d), y2 = T.Y(.0094), a = px(i - T.hw, d), b = px(i + T.hw, d); c.fillStyle = rgb(G.lit([236, 236, 230], .5), se.snow ? .4 : .85); c.fillRect(Math.min(a, b) + Math.abs(b - a) * .08, y, Math.abs(b - a) * .84, Math.max(3, y2 - y)); }
+    { const d = .0098, y = T.Y(d), y2 = T.Y(.0094), a = T.X(d, -T.hw), b = T.X(d, T.hw); c.fillStyle = rgb(G.lit([236, 236, 230], .5), se.snow ? .4 : .85); c.fillRect(Math.min(a, b) + Math.abs(b - a) * .08, y, Math.abs(b - a) * .84, Math.max(3, y2 - y)); }
   }
    
   function waitCars(G, x) {
@@ -257,7 +263,7 @@
     const farm = 'fp'.includes(G.landAt(Math.round(iX), 1)) && !G.se.snow, sn = Math.abs(Math.sin(x[4] * Math.PI / 180));
     for (let q = nc - 1; q >= 0; q--) {
       if (hash(nr + q, 1603) > few) continue; const d = .0145 + q * .0068, kr = hash(nr + q, 1604), kind = x[2] === 2 && farm && kr < .4 ? 5 : kr < .4 ? 0 : kr < .75 ? 1 : kr < .9 || x[2] < 3 ? 2 : 3, len = kind === 3 ? 8 : kind === 2 ? 3.4 : 4.4, off = x[2] >= 3 ? (side ? -1 : 1) * T.hw * .5 : 0;
-      const P0 = e => ({ x: px(T.I(e) + off, e), y: T.Y(e) + 2, s: f / (e * 1000) * .9 }), A = P0(d), B = P0(d + len * sn / 1000), col = colOf(G, .015), ra = hash(nr + q, 1605), nt = G.night; if (A.x < -400 || A.x > G.W + 400) continue;
+      const P0 = e => ({ x: T.X(e, off), y: T.Y(e) + 2, s: f / (T.D(e) * 1000) * .9 }), A = P0(d), B = P0(d + len * sn / 1000), col = colOf(G, .015), ra = hash(nr + q, 1605), nt = G.night; if (A.x < -400 || A.x > G.W + 400) continue;
       G.things.push({ type: 'map', fn: c2 => carFront(c2, A.x, A.y, A.s, kind, ra, col, nt, B), x: A.x, dk: d, y: A.y });
     }
   }
@@ -266,7 +272,7 @@
     let any = false; const { c, W, H, px } = G;
     for (const x of G.near) {
       if (!isGate(G, x)) continue;
-      const T = gateGeo(G, x), e = d => { const a = px(T.I(d) - T.hw, d), b = px(T.I(d) + T.hw, d); return a < b ? [a, b] : [b, a]; }, a = e(DG), z = e(DG * (T.yg - G.hz) / (H + 9 - G.hz)), h = T.yg - G.hz; if (Math.min(a[0], z[0]) - h > W || Math.max(a[1], z[1]) + h < 0) continue;
+      const T = gateGeo(G, x), e = d => { const a = T.X(d, -T.hw), b = T.X(d, T.hw); return a < b ? [a, b] : [b, a]; }, a = e(DG), z = e(DG * (T.yg - G.hz) / (H + 9 - G.hz)), h = T.yg - G.hz; if (Math.min(a[0], z[0]) - h > W || Math.max(a[1], z[1]) + h < 0) continue;
       if (!any) c.save(); any = true; c.beginPath(); c.rect(-10, -10, W + 20, H + 20);
       c.moveTo(z[0], H + 9); c.lineTo(a[0], T.yg); c.bezierCurveTo(a[0] - h * .1, T.yg - h * .06, a[0] - h * .2, T.yg - h * .2, a[0] - h * .3, T.yg - h * .5); c.lineTo(a[0] - h * .42, G.hz); c.lineTo(a[1] + h * .42, G.hz); c.lineTo(a[1] + h * .3, T.yg - h * .5); c.bezierCurveTo(a[1] + h * .2, T.yg - h * .2, a[1] + h * .1, T.yg - h * .06, a[1], T.yg); c.lineTo(z[1], H + 9); c.closePath(); c.clip('evenodd');
     }
@@ -283,10 +289,10 @@
       if (x[3]) { over(G, x); continue; }
       if (!isGate(G, x)) continue;
       const T = gateGeo(G, x), hw = T.hw, col = colOf(G, .01), nr = Math.round(x[0] * 1000);
-      { const xs = [px(T.I(DG) - hw, DG), px(T.I(DG) + hw, DG)]; if (Math.max(...xs) < -260 || Math.min(...xs) > W + 260) continue; }
+      { const xs = [T.X(DG, -hw), T.X(DG, hw)]; if (Math.max(...xs) < -260 || Math.min(...xs) > W + 260) continue; }
        
-      const dg = DG, s = f / (dg * 1000) * K, on = Math.floor(now / 420) & 1, yg = T.yg;
-      const e0 = px(crossI(x, side, dg, step) - hw, dg), e1 = px(crossI(x, side, dg, step) + hw, dg), a = Math.min(e0, e1) - .5 * s, b = Math.max(e0, e1) + .5 * s;
+      const s = f / (T.sg * 1000) * K, on = Math.floor(now / 420) & 1, yg = T.yg;
+      const e0 = T.X(DG, -hw), e1 = T.X(DG, hw), a = Math.min(e0, e1) - .5 * s, b = Math.max(e0, e1) + .5 * s;
       const barY = yg - .95 * s, seg = .42 * s; for (let q = 0; a + q * seg < b; q++) { c.fillStyle = col(q & 1 ? [34, 34, 36] : [244, 200, 40], .4); c.fillRect(a + q * seg, barY, Math.min(seg, b - a - q * seg) + .5, .085 * s); }
       for (const [z, X] of [[-1, Math.min(e0, e1)], [1, Math.max(e0, e1)]]) for (let q = 0; q < 2; q++) tuft(G, X + z * (.35 + .5 * q) * s, yg + (2 - 5 * q) * (G.se.snow ? 0 : 1), s * .62, 7, nr + q * 9 + z, .008);    
       for (const X of [a, b]) {

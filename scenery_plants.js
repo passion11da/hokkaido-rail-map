@@ -364,7 +364,7 @@
       return;
     }
     if (kind === 'sasa') {
-      const lp = sea === 'A' || sea === 'L' ? [[56, 92, 48], [150, 170, 84]] : sea === 'S' ? [[56, 92, 48], [136, 170, 84]] : [[28, 66, 40], [112, 156, 70]], lpal = PAL(C, lp[0], lp[1], 6), edge = (sea === 'L' || sea === 'S') ? C.col([204, 208, 150], .3, .3) : null;
+      const lp = sea === 'A' || sea === 'L' ? [[56, 92, 48], [150, 170, 84]] : sea === 'S' ? [[56, 92, 48], [136, 170, 84]] : [[28, 66, 40], [112, 156, 70]], lpal = PAL(C, lp[0], lp[1], 6), edge = (sea === 'L' || sea === 'S') ? C.col([172, 186, 112], .2, .2) : null;
       ground(); const nst = Math.max(6, Math.round(w / (h * .26)));
       const layer = [lists(6), lists(6)];
       for (let i = 0; i < nst; i++) {
@@ -380,7 +380,7 @@
           }
         }
       }
-      for (const l of layer) for (let i = 0; i < 6; i++) { const a = l[i]; if (!a.length) continue; if (edge) { g.fillStyle = edge; g.beginPath(); for (let k = 0; k < a.length; k += 8) leaf(g, a, k, 1.25); g.fill(); } g.fillStyle = lpal[i]; g.beginPath(); for (let k = 0; k < a.length; k += 8) leaf(g, a, k, 1); g.fill(); }
+      for (const l of layer) for (let i = 0; i < 6; i++) { const a = l[i]; if (!a.length) continue; if (edge) { g.fillStyle = edge; g.beginPath(); for (let k = 0; k < a.length; k += 8) leaf(g, a, k, 1.1); g.fill(); } g.fillStyle = lpal[i]; g.beginPath(); for (let k = 0; k < a.length; k += 8) leaf(g, a, k, 1); g.fill(); }
       return;
     }
     if (kind === 'susuki') {

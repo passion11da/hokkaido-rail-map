@@ -86,7 +86,7 @@
     if (night > .35) for (const q of [-1, 1]) { const X = x + q * hw * .75 * s, Y = y - .7 * s, g = c.createRadialGradient(X, Y, 0, X, Y, 1.5 * s); g.addColorStop(0, 'rgba(255,246,214,.95)'); g.addColorStop(.18, 'rgba(255,238,196,.5)'); g.addColorStop(1, 'rgba(255,230,180,0)'); c.fillStyle = g; c.fillRect(X - 1.5 * s, Y - 1.5 * s, 3 * s, 3 * s); }
   }
 
-  const ROAD = (G, cls) => G.se.snow ? (cls === 1 || cls === 4 ? [122, 126, 134] : [168, 176, 190]) : cls === 3 && G.nr < .35 ? [150, 138, 116] : [104, 106, 108];
+  const ROAD = (G, cls) => G.se.snow ? (cls === 1 || cls === 4 ? [176, 182, 192] : [206, 212, 222]) : cls === 3 && G.nr < .35 ? [150, 138, 116] : [104, 106, 108];
    
   const crossI = (x, side, d, step) => { const t = Math.tan(x[4] * Math.PI / 180), al = Math.abs(t) > 50 ? 0 : d / t; return (x[0] + (side ? -al : al)) / step; };
   const REACH = .26;
@@ -99,6 +99,12 @@
       if (shore) strip(pts, .7, rgb(G.air(G.se.snow ? G.lit([226, 232, 242], 1) : G.lit([104, 124, 70]), km)));    
       else if (G.se.snow) { strip(pts, .16, rgb(G.air(G.lit([250, 252, 255], 1), km))); strip(pts, .07, rgb(G.air(G.lit([170, 186, 216], 1), km))); }    
       const base = G.se.snow ? G.lit(ROAD(G, cls), 1) : G.lit(ROAD(G, cls)); c.fillStyle = rgb(G.air(base, km)); c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const p of pts) c.lineTo(p[0], p[1]); for (let q = pts.length - 1; q >= 0; q--) c.lineTo(pts[q][2], pts[q][3]); c.closePath(); c.fill();
+      if (G.se.snow) {    
+        let wR = 0; for (let q = 1; q < pts.length; q++) { const p = pts[q], o = pts[q - 1], ux = p[0] - o[0], uy = p[1] - o[1], ul = Math.hypot(ux, uy) || 1; wR = Math.max(wR, Math.abs((p[2] - p[0]) * uy - (p[3] - p[1]) * ux) / ul); } if (wR < 3) return;    
+        const thr = cls === 1 || cls === 4 ? [128, 132, 142] : [160, 166, 178], at = o => { c.beginPath(); pts.forEach((p, q) => c[q ? 'lineTo' : 'moveTo'](p[0] + (p[2] - p[0]) * o, p[1] + (p[3] - p[1]) * o)); };
+        for (const o of line ? [.17, .36, .64, .83] : [.32, .68]) { const q = .055; c.fillStyle = rgb(G.air(G.lit(thr, 1), km), .62); c.beginPath(); pts.forEach((p, z) => c[z ? 'lineTo' : 'moveTo'](p[0] + (p[2] - p[0]) * (o - q), p[1] + (p[3] - p[1]) * (o - q))); for (let z = pts.length - 1; z >= 0; z--) { const p = pts[z]; c.lineTo(p[0] + (p[2] - p[0]) * (o + q), p[1] + (p[3] - p[1]) * (o + q)); } c.closePath(); c.fill(); }
+        c.strokeStyle = rgb(G.air(G.lit([246, 249, 253], 1), km), .8); c.lineWidth = clamp(wR * .035, .7, 3); at(.5); c.stroke(); return;
+      }
       if (!line) return;
       c.strokeStyle = rgb(G.air(G.lit([232, 232, 224], .6), km), G.se.snow ? .25 : .8); for (const o of [.06, .94]) { c.lineWidth = Math.max(.7, Math.abs(pts[0][3] - pts[0][1] + (pts[0][2] - pts[0][0]) * .04) * .035); c.beginPath(); pts.forEach((p, q) => c[q ? 'lineTo' : 'moveTo'](p[0] + (p[2] - p[0]) * o, p[1] + (p[3] - p[1]) * o)); c.stroke(); }
     };

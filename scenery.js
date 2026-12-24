@@ -186,7 +186,6 @@ const TILE_MIN = { paddy: 30, wood: 22 };
       }
       g.fillStyle = rgb(lit([255, 255, 255], 1), .8); for (let j = 0; j < 40; j++) g.fillRect(rnd() * w, rnd() * h, 1, 1);
        
-      if (rnd() < .6) { let x = rnd() * w * .3, y = 20 + rnd() * (h - 40); g.fillStyle = rgb(lit([96, 124, 190], 1), .55); for (let j = 0; j < 14; j++) { x += 7 + 3 * rnd(); y += (rnd() - .5) * 3; g.beginPath(); g.ellipse(x, y, 1.6, 1, 0, 0, TWO_PI); g.fill(); g.beginPath(); g.ellipse(x + 2.5, y + 2.4, 1.4, .9, 0, 0, TWO_PI); g.fill(); } }
     },
     sand(g, w, h, rnd, E) {
       const { lit } = E;
@@ -533,7 +532,10 @@ const TILE_MIN = { paddy: 30, wood: 22 };
      
     const moonA = L.moon && L.moon.alt > 0 ? clamp(L.moon.frac, 0, 1) * (.6 + .4 * Math.min(1, L.moon.alt * 3)) : 0;
     const nTint = mix([17, 27, 52], [34, 52, 94], moonA);    
-    const lit = (col, keep = 0) => tri(day, mix(col, nTint, .8 - keep * .25 - moonA * (.07 + .12 * keep)), mix(col, [84, 70, 122], .46), col);
+     
+    const wx = L.wx || { type: 0, veil: 0, shade: 0 }, warmA = L.sun && !wx.veil ? L.low * day * (.5 + .3 * clamp(-Math.cos(L.sun.da) + .4, 0, 1)) : 0;
+    const dayCol = col => { let r = col[0], g = col[1], b = col[2]; if (wx.veil) { const m = (r + g + b) / 3 * .97; r += (m - r) * .16; g += (m - g) * .16; b += (m + 6 - b) * .16; } if (warmA > .01) { r += (Math.min(255, r * 1.1 + 8) - r) * warmA; g += (g * .93 - g) * warmA; b += (b * .68 - b) * warmA; } return [r, g, b]; };
+    const lit = (col, keep = 0) => tri(day, mix(col, nTint, .8 - keep * .25 - moonA * (.07 + .12 * keep)), mix(col, [84, 70, 122], .46), dayCol(col));
     const side = (o.win === 0) !== (t.dir === 1) ? 0 : 1;           
     const fwd = (o.win === 0 ? 1 : -1) * (t.dir ? -1 : 1);             
     const pos = clamp(t.d / sc.step, 0, sc.n - 1.001), i0 = Math.floor(pos), fr = pos - i0;
@@ -552,9 +554,11 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     let XD = P.extra ? P.extra(t.r.id) : null; if (XD && XD.n < sc.n - 2) XD = null;
     const urbAt = XD ? (i, k) => XD.urb(ci(i), side, k) : null;
     const elevE = (i, j) => sc.elev[ci(i) * 17 + 1 + side * 8 + j];
+     
+    const es = sc.es || (sc.es = {}), elevFar = (i, j) => { const a = ci(i), q = (a * 8 + j) * 2 + side; let v = es[q]; if (v !== undefined) return v; const r = j === 3 ? 3 : j === 4 ? 7 : 9; let t = 0, w = 0; for (let d = -r; d <= r; d++) { const u = r + 1 - Math.abs(d); t += u * elevE(a + d, j); w += u; } v = t / w; if (elevE(a, j) <= 0) v = Math.min(v, elevE(a, j)); return es[q] = v; };
     const elevAt = (i, km) => {                                       
       const E = sc.E; let a = 0, za = sc.elev[ci(i) * 17], j = 0;
-      for (; j < E.length; j++) { const zb = elevE(i, j); if (km <= E[j]) return za + (zb - za) * (km - a) / (E[j] - a); a = E[j]; za = zb; }
+      for (; j < E.length; j++) { const zb = j >= 3 && j <= 5 ? elevFar(i, j) : elevE(i, j); if (km <= E[j]) return za + (zb - za) * (km - a) / (E[j] - a); a = E[j]; za = zb; }
       return za;
     };
     const px = (i, km) => W / 2 + fwd * f * (i - pos) * sc.step / km;    
@@ -585,16 +589,17 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     c.fillStyle = rgb(farSea ? hzc : air(lit(ground('w', se, 0, 0)), 30)); c.fillRect(0, hz, W, H - hz);
 
      
-    const lightKey = o.month + '.' + Math.round(day * 8) + '.' + Math.round(U.sunX(L) * 2) + '.' + Math.round(L.low * 3) + '.' + (L.moon && L.moon.alt > 0 && L.moon.frac > .3 ? 1 : 0);
+    const lightKey = o.month + '.' + Math.round(day * 8) + '.' + Math.round(U.sunX(L) * 2) + '.' + Math.round(L.low * 3) + '.' + (L.moon && L.moon.alt > 0 && L.moon.frac > .3 ? 1 : 0) + '.' + (wx.veil ? 'v' : warmA > .05 ? Math.round(warmA * 4) : 0);
     const env = { f, se, lit, air, night, day, L, W, H, hz, lite: !!o.lite, lightKey, now: o.now, lat: o.lat, lon: o.lon };    
     if (P.birds && !o.lite) P.birds(c, env);    
      
      
      
      
+    const shadeA = o.lite ? 0 : wx.shade * clamp((day - .5) * 2, 0, 1) * (1 - L.low * .7) * (se.snow ? .6 : .72);    
     const veOf = z => 1 + .5 * clamp((z - 300) / 700, 0, 1);
     const useLayers = !o.lite && !o.still, q50 = v => Math.round(v * 50), qc = a => (a[0] / 3 | 0) + ',' + (a[1] / 3 | 0) + ',' + (a[2] / 3 | 0);
-    const farKey = useLayers ? [t.r.id, side, fwd, W, H, hz, Math.round(f), se.m, lightKey, q50(day), q50(L.low), q50(bk), q50(sx), q50(moonA), qc(SK.air), qc(SK.bot), calm ? 1 : 0, XD ? 1 : 0].join('|') : '';
+    const farKey = useLayers ? [t.r.id, side, fwd, W, H, hz, Math.round(f), se.m, lightKey, q50(day), q50(L.low), q50(bk), q50(sx), q50(moonA), qc(SK.air), qc(SK.bot), calm ? 1 : 0, XD ? 1 : 0, wx.n].join('|') : '';
      
     const HZD = t.r.kind === 'subway' ? null : getHorizon(t.r.id), H0 = HZD && HZD.n > 1 ? hzHere(HZD, t.d) : null;
     let wa = 0;
@@ -707,6 +712,10 @@ const TILE_MIN = { paddy: 30, wood: 22 };
           c.fillStyle = pass === 0 ? `rgba(255,238,206,${am * (1 + L.low) * day})` : `rgba(26,38,84,${am * 1.25})`; c.fill();
         }
       }
+      if (clipped && shadeA > .02 && P.cloudShade && xs.length > 1) for (let q = 0; q < xs.length; q += 1) {    
+        const id = is[q]; if (hash(id, 960 + j) > [.1, .13, .16][j - 5] || (q && is[q - 1] === id)) continue; const hh = hz - ys[q]; if (hh < 8) continue;
+        P.cloudShade(c, xs[q], ys[q] + hh * (.3 + .45 * hash(id, 963)), f * (.5 + .8 * hash(id, 961)) / Math.max(3, km * .6), Math.min(hh * .5, 6 + hh * .28), shadeA * (1 - h1) * .7, se.snow, hash(id, 962) < .5);
+      }
       if (clipped) c.restore();
       }    
       if (ML) {    
@@ -804,8 +813,10 @@ const TILE_MIN = { paddy: 30, wood: 22 };
       }
       const XL = CL ? LM : 0;
       const km = Lk[k], dF = edge(k), dN = k === 0 ? .012 : edge(k - 1), half = Math.ceil(dF * (.68 + XL / f) / sc.step) + 1;
+      const gnd = shadeA > .02 && k >= 2 && k <= 5 ? new Path2D() : null;    
+      const late = [];    
       for (let i = i0 - half; i <= i0 + half; i++) {
-        let cls = land(i, k); if (k <= 1 && (cls === 'r' || cls === 'o')) cls = 'G';    
+        let cls = land(i, k); if (cls === 'r' || (cls === 'o' && k !== 2)) cls = k <= 2 ? 'G' : 'g';    
         if (cls === 'l' && k >= 1) {    
           if (Math.abs(elevAt(i, dF) - elevAt(i, dN)) > 5 + 6 * (dF - dN)) { cls = ''; for (let q = 1; q < 9 && !cls; q++) for (const w of [i - q, i + q]) { const l = land(w, k); if (!cls && l !== 'l' && l !== 'S') cls = l; } cls = cls || 'w'; }
         }
@@ -913,11 +924,12 @@ const TILE_MIN = { paddy: 30, wood: 22 };
         const texQuad0 = (kd, vr, u0, u1) => {
            
            
+          const one = kd === 'snow'; if (one) vr = (k + side) & 1;    
           const nb = k === 0 ? 5 : 1, TT = TILE_T[kd] || 3, minPx = TILE_MIN[kd] || 14, TS = TILE_S[kd] || 128;
           for (let b = 0; b < nb; b++) {
              
              
-            const vj = (q, sd) => q <= 0 || q >= nb ? q / nb : (q + (hash(i * 3 + q, k + 77 + sd) - .5) * .8) / nb;
+            const vj = (q, sd) => q <= 0 || q >= nb ? q / nb : (q + (hash(one ? q : i * 3 + q, k + 77 + (one ? 0 : sd)) - .5) * .8) / nb;
             const v0 = vj(b, 0), v1 = vj(b + 1, 0), v0r = vj(b, 1), v1r = vj(b + 1, 1), dm = cpt((u0 + u1) / 2, (v0 + v1) / 2);
             const sx = Math.min(1.25, f * TT / (dm * 1000) / TS);
             cpt(u0, v0); const xa0 = X, ya0 = Y; cpt(u1, v0r); const xb0 = X, yb0 = Y; cpt(u1, v1r); const xb1 = X, yb1 = Y; cpt(u0, v1); const xa1 = X, ya1 = Y;
@@ -925,12 +937,12 @@ const TILE_MIN = { paddy: 30, wood: 22 };
             const tp = tilePat(c, env, kd, vr); if (!tp) continue;
             const far = clamp((dm - .02) / .09, 0, 1);    
             const sy = TILE_PERSP[kd] ? sx * clamp(3 / (dm * 1000) * 2.4, .08, 1) : sx * (1 - .5 * far);
-            tp.setTransform({ a: sx, b: 0, c: 0, d: sy, e: xa0 + hash(i * 5, k + 71) * TS * sx, f: Math.min(ya0, yb0) + hash(i * 3, k + 72) * TS * sy });
+            tp.setTransform({ a: sx, b: 0, c: 0, d: sy, e: one ? px(0, dm) % (TS * sx) : xa0 + hash(i * 5, k + 71) * TS * sx, f: one ? hz + hash(b, k + 72) * TS * sy : Math.min(ya0, yb0) + hash(i * 3, k + 72) * TS * sy });
             const al = 1 - .5 * far * far - (k >= 1 ? .2 : 0); c.globalAlpha = al;
             c.fillStyle = tp; c.beginPath(); c.moveTo(xa0, ya0); c.lineTo(xb0, yb0); c.lineTo(xb1, yb1 + 1); c.lineTo(xa1, ya1 + 1); c.closePath(); c.fill();
             if (k === 0 && b === nb - 1 && Math.max(ya1, yb1) < H + 2) {    
               const pb = rc(xb0, yb0, xb1, yb1 + 1), pa = rc(xa0, ya0, xa1, ya1 + 1);
-              tp.setTransform({ a: sx * 1.3, b: 0, c: 0, d: sy * 1.3, e: xa0, f: Math.min(ya0, yb0) });
+              tp.setTransform({ a: sx * 1.3, b: 0, c: 0, d: sy * 1.3, e: one ? px(0, dm) % (TS * sx * 1.3) : xa0, f: one ? hz : Math.min(ya0, yb0) });
               c.beginPath(); c.moveTo(xa1, ya1); c.lineTo(xb1, yb1); c.lineTo(pb[0], pb[1]); c.lineTo(pa[0], pa[1]); c.closePath(); c.fill();
             }
             c.globalAlpha = 1;
@@ -980,7 +992,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
             c.fillStyle = rgb(lit([110, 142, 206], 1), .34);
             for (let j = 0; j < (night < .7 || moonSnow ? 4 : 0); j++) {
               const d = cpt(.1 + .8 * hash(i * 3 + j, k + 600), hash(i * 5 + j, k + 620)), rx = Math.min(W * .16, f * (10 + 26 * hash(i + j, k + 640)) / (d * 1000));
-              c.beginPath(); c.ellipse(X, Y, rx, rx * .09 + 1, 0, 0, 6.3); c.fill();
+              if (P.cloudShade && !o.lite) P.cloudShade(c, X, Y, rx * 1.25, rx * .1 + 1.5, .34 * Math.max(.3, day), true, hash(i + j, k + 645) < .5); else { c.beginPath(); c.ellipse(X, Y, rx, rx * .09 + 1, 0, 0, 6.3); c.fill(); }    
               if (night >= .7 && L.moon && j < 3) {    
                 const dx = (L.moon.da > 0 ? -1 : 1) * Math.min(W * .3, rx * (3 + 4 * hash(i + j, k + 650))); c.fillStyle = rgb(lit([34, 52, 112], 1), .3 * moonA); c.beginPath(); c.ellipse(X + dx * .4, Y, Math.abs(dx) * .6, rx * .06 + .8, 0, 0, TWO_PI); c.fill();     c.fillStyle = rgb(lit([110, 142, 206], 1), .34);
               }
@@ -1258,7 +1270,12 @@ const TILE_MIN = { paddy: 30, wood: 22 };
             }
           }
         }
-        if (k >= 3 && k <= 5 && cls === 'w' && !o.lite) {    
+        if (gnd) { gnd.moveTo(xaF, ya); gnd.lineTo(xbF, yb); gnd.lineTo(xbN, ybN); gnd.lineTo(xaN, yaN); gnd.closePath(); }
+        if (k >= 3 && k <= 5 && 'fpg'.includes(cls) && !o.lite && Math.abs((yaN + ybN) - (ya + yb)) > 22 && Math.abs(xbF - xaF) > 3) late.push(() => {    
+          const tall = Math.abs((yaN + ybN) - (ya + yb)) / 2, n = Math.min(9, Math.floor(tall / 7)), P4 = (u, v) => [(xaF + (xaN - xaF) * v) * (1 - u) + (xbF + (xbN - xbF) * v) * u, (ya + (yaN - ya) * v) * (1 - u) + (yb + (ybN - yb) * v) * u];
+          for (const pass of [0, 1]) { c.strokeStyle = rgb(air(mix(col, pass ? lit([255, 250, 222], 1) : lit(se.snow ? [120, 146, 196] : [44, 62, 34]), .5), km), se.snow ? .2 : .26); c.lineWidth = pass ? 1 : 1.5; c.beginPath(); for (let r = 0; r < n; r++) { const v = Math.pow((r + .6) / n, 1.25), a = P4(0, v), b = P4(1, v); c.moveTo(a[0], a[1] + pass * 1.6); c.lineTo(b[0], b[1] + pass * 1.6); } c.stroke(); }
+        });
+        if (k >= 3 && cls === 'w' && !o.lite) late.push(() => {    
           const yT = (ya + yb) / 2, yB = (yaN + ybN) / 2, sF = f / (dF * 1000), sN = f / (Math.max(dN, km * .75) * 1000), tall = yB - yT, nR = Math.min(9, Math.floor(tall / Math.max(3.4, (sF + sN) * 3.6)));
           if (nR >= 1 && Math.abs(xbF - xaF) > 2) for (let r = 0; r < nR; r++) {
             const v = (r + .75) / (nR + .5), sR = sF + (sN - sF) * v, xL = xaF + (xaN - xaF) * v, xR = xbF + (xbN - xbF) * v, yL = ya + (yaN - ya) * v, yR = yb + (ybN - yb) * v, cw = Math.max(2.6, sR * 8), n = Math.min(60, Math.ceil(Math.abs(xR - xL) / cw)), sgn = sx > 0 ? 1 : -1;
@@ -1273,7 +1290,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
               c.fillStyle = pass ? rgb(air(mix(base, se.snow ? lit([226, 234, 244], 1) : lit(se.autumn ? [226, 164, 74] : [150, 186, 100]), se.snow ? .6 : .34), km), .75) : rgb(air(base, km)); c.fill();
             }
           }
-        }
+        });
         if (k >= 3 && (cls === 'w' || cls === 'b')) {          
           const wallU = ub === 'H' || ub === 'D' || ub === 'F' || ub === 'K' || ub === 'V';    
           const lift = cls === 'w' ? 15 : ub === 'H' ? 66 : ub === 'F' ? 42 : 6, d = Math.max(dN, km * .75), xa = px(i - .5, d), xb = px(i + .5, d), y1 = py(zz(i - .5, d), d), y2 = py(zz(i + .5, d), d), s = f / (d * 1000);
@@ -1317,7 +1334,9 @@ const TILE_MIN = { paddy: 30, wood: 22 };
                 if (se.autumn || se.late) {    
                   const pal = se.autumn ? [[214, 150, 52], [190, 76, 40], [226, 184, 60]] : [[150, 108, 62], [176, 128, 70]];
                   for (let q = 0; q < crowns.length; q += 5) { if (crowns[q + 4] || Math.abs(crowns[q + 2]) < 3.4) continue; const hq = hash(i * 7 + q, k + 12); if (hq > (se.autumn ? .6 : .3)) continue;
-                    c.fillStyle = rgb(air(lit(pal[(hq * 10 | 0) % pal.length]), km), .82); c.beginPath(); c.ellipse(crowns[q], crowns[q + 1] + crowns[q + 3] * .42, Math.abs(crowns[q + 2]) * .52, crowns[q + 3] * .42, 0, 0, TWO_PI); c.fill(); }
+                    const pc = mix(pal[(hq * 10 | 0) % pal.length], [120, 108, 56], .18), ccx = crowns[q], cw = Math.abs(crowns[q + 2]), ch = crowns[q + 3], ty = crowns[q + 1];
+                     
+                    for (const [ps, sh, al] of [[0, -.26, .9], [1, .2, .7]]) { c.fillStyle = rgb(air(lit(mix(pc, sh < 0 ? [40, 34, 24] : [255, 226, 150], Math.abs(sh))), km), al); c.beginPath(); for (let v = 0; v < 5; v++) { const r1 = hash(i * 11 + q + v, k + 14), r2 = hash(i * 13 + q + v, k + 15), rr = cw * (ps ? .13 + .08 * r2 : .2 + .1 * r2), lx = ccx + (r1 - .5) * cw * .62 + (ps ? (sx > 0 ? 1 : -1) * cw * .1 : 0), ly = ty + ch * (.16 + .13 * v) - (ps ? cw * .08 : 0); c.moveTo(lx + rr, ly); c.arc(lx, ly, rr, 0, TWO_PI); } c.fill(); } }
                 }
               }
             }
@@ -1401,6 +1420,17 @@ const TILE_MIN = { paddy: 30, wood: 22 };
           const ya = water ? py(Math.min(elevAt(i, dk), cls === 'S' ? 0 : 1e9), dk) : gY(r1, dk);
           if (x > -60 && x < W + 60 && ya < H * .78) things.push({ type: 'animal', x, dk, y: ya, r1, r2, r3: hash(i, k + 914), key: i * 11 + k, land: cls, water });
         }
+      }
+      for (const fn of late) fn();
+      if (gnd && P.cloudShade && flagHere !== 't') {
+        c.save(); c.clip(gnd);    
+        const cs = k >= 5 ? 22 : 11, qA = Math.floor((i0 - half) / cs), qB = Math.ceil((i0 + half) / cs);
+        for (let q = qA; q <= qB; q++) {
+          if (hash(q, k + 970) > .6) continue; const ic = (q + .2 + .6 * hash(q, k + 975)) * cs, d0 = Math.sqrt(dN * dF) * (.85 + .35 * hash(q, k + 980)), Dz = Math.min(d0 * .3, (dF - dN) * .32), x = px(ic, d0), rx = f * (.2 + .3 * hash(q, k + 985)) / d0 * (k >= 5 ? 2 : 1);
+          if (x + rx < -XL || x - rx > W + XL) continue; const ii = clamp(Math.round(ic), 0, sc.n - 1), y0 = py(elevAt(ii, d0 + Dz), d0 + Dz), y1 = py(elevAt(ii, d0 - Dz), d0 - Dz), ry = Math.abs(y1 - y0) / 2; if (ry < (k >= 4 ? 5 : 2)) continue;    
+          P.cloudShade(c, x, (y0 + y1) / 2 + ry * .35, rx, Math.max(3, ry * 1.1), Math.min(1, shadeA * 1.35), se.snow, hash(q, k + 990) < .5);
+        }
+        c.restore();
       }
       if (apD && !CL && apD.dA >= dN && apD.dA < dF) urbanAirport(c, apD.ap, { f, lit, air, se, night, sx, SK, step: sc.step, dA: apD.dA, px, gy: (ii, d) => py(elevAt(ii, d), d) });
       if (CL) {    

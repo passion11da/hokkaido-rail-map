@@ -33,7 +33,11 @@
     const h = horizon(Math.atan2(y, x), Math.asin(z), d, lat, lon);
     return { alt: h.alt, az: h.az, frac: (1 - Math.cos(lg - Ls)) / 2 };    
   }
-  function light(o) {
+  
+
+  function skyDay(now) { const n = Math.floor(((now || 0) + 9 * 3600000) / 86400000), r = hash(n, 77), type = r < .1 ? 0 : r < .24 ? 1 : r < .54 ? 2 : r < .83 ? 3 : 4; return { n, type, veil: type === 4 ? 1 : 0, shade: [0, .3, .8, 1, 0][type] }; }
+  function light(o) { const L = light0(o); L.wx = skyDay(o.now); return L; }
+  function light0(o) {
     if (o.heading == null || o.lat == null) return { day: o.day, sun: null, moon: null, low: 0 };
     const s = sun(o.now, o.lat, o.lon), wa = (o.heading + (o.win === 0 ? -90 : 90)) * Math.PI / 180;
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -360,6 +364,11 @@
     let top, bot;
     if (S) { top = ramp(deg, ZEN); bot = ramp(deg, HOR); } else { const d = L.day; top = tri(d, [6, 11, 24], [34, 44, 100], [104, 164, 222]); bot = tri(d, [18, 30, 52], [226, 156, 126], [222, 236, 244]); }
     top = mix(top, [30, 48, 96], ml * .45); bot = mix(bot, [60, 80, 130], ml * .5);
+     
+    const wx = L.wx || skyDay(now), mS = (env.se && env.se.m) || new Date(now + 9 * 3600000).getUTCMonth() + 1, dw = L.day * (1 - tw * .7);
+    const TS = mS === 4 || mS === 5 ? [[126, 166, 210], .5, [234, 238, 238], .55] : mS >= 6 && mS <= 9 ? [[62, 134, 212], .4, [222, 238, 244], .5] : mS >= 10 && mS <= 11 ? [[46, 98, 184], .5, [214, 228, 242], .4] : [[108, 156, 214], .5, [238, 240, 244], .5];
+    top = mix(top, TS[0], TS[1] * dw); bot = mix(bot, TS[2], TS[3] * dw);
+    if (wx.veil) { top = mix(mix(top, [166, 182, 204], .78 * L.day), [96, 88, 124], tw * .3); bot = mix(bot, [224, 228, 232], .7 * dw); }
     bot = mix(bot, [238, 243, 249], .22 * L.day * (1 - tw));               
      
     const g0 = c.createLinearGradient(0, 0, 0, hz);
@@ -392,7 +401,7 @@
     }
 
      
-    const sv = S || L.day < .5 ? sm((-deg - 3) / 7) * (1 - .7 * ml) : 0;
+    const sv = (S || L.day < .5 ? sm((-deg - 3) / 7) * (1 - .7 * ml) : 0) * (wx.veil ? .4 : 1);
     if (sv > .3 && ml < .22 && nw > .8) {
       const wd = W * 1.5, hd = hz * .36, sp = bakeMilky(wd, hd);
       if (sp) { c.save(); c.globalAlpha = Math.min(.9, sv * (1 - ml * 3.2)); c.translate(W * .56, hz * .4); c.rotate(-.6); c.drawImage(sp, -wd / 2, -hd / 2, wd, hd); c.restore(); }
@@ -419,7 +428,8 @@
     let xs = W / 2;
     if (S && S.inView) {
       const x = W / 2 + f * Math.tan(S.da), y = hz - f * Math.tan(S.alt), low = L.low, red = clamp(1 - deg / 5, 0, 1) * low;
-      const col = mix(mix([255, 252, 238], [255, 150, 70], low), [255, 96, 44], red * .7), R = H * (.22 + .34 * low), rd = H * (.018 + .02 * low) / R;
+      const col = mix(mix([255, 252, 238], [255, 150, 70], low), [255, 96, 44], red * .7), R = H * (.22 + .34 * low) * (wx.veil ? 1.5 : 1), rd = H * (.018 + .02 * low) / R;
+      if (wx.veil) c.globalAlpha = .62;    
       const gr = c.createRadialGradient(x, y, 0, x, y, R);
       gr.addColorStop(0, rgb(col, .98)); gr.addColorStop(rd * .9, rgb(col, .98)); gr.addColorStop(rd * 1.05, rgb(col, .55 + .2 * low));
       gr.addColorStop(rd * 2.2, rgb(col, .2 + .08 * low)); gr.addColorStop(rd * 5, rgb(col, .08 + .04 * low)); gr.addColorStop(.3, rgb(col, .035 + .04 * low)); gr.addColorStop(1, rgb(col, 0));
@@ -430,7 +440,7 @@
         const gp = c.createRadialGradient(0, 0, 0, 0, 0, PR); gp.addColorStop(0, rgb(col, .16 * low)); gp.addColorStop(.5, rgb(col, .05 * low)); gp.addColorStop(1, rgb(col, 0));
         c.fillStyle = gp; c.fillRect(-PR, y1 - y, PR * 2, y2 - y1); c.restore();
       }
-      xs = x;
+      c.globalAlpha = 1; xs = x;
     } else if (S) xs = W / 2 + f * Math.tan(clamp(S.da, -1.35, 1.35));
 
      
@@ -465,7 +475,7 @@
 
      
      
-    const dayn = Math.floor((now + 9 * 3600000) / 86400000), rr = hash(dayn, 77), rg = rr < .12 ? 0 : rr < .28 ? 1 : rr < .62 ? 2 : 3;
+    const dayn = wx.n, rg = wx.type;
     const mo = (env.se && env.se.m) || new Date(now + 9 * 3600000).getUTCMonth() + 1;
     const winter = mo === 12 || mo <= 3, summer = mo >= 6 && mo <= 9, fall = mo === 10 || mo === 11, spring = mo === 4 || mo === 5;
     const span = W * 1.5, clouds = [];
@@ -490,6 +500,9 @@
     for (let i = 0, N = Math.min(lite ? 2 : 9, nCi + (fall || winter ? 1 : 0)); i < N; i++) { const sd = 200 + i; addC('ci', hash(sd + dayn, 81) < .5 ? 0 : 1, .05 + .3 * hash(sd + dayn, 82), H * (.1 + .07 * hash(sd + dayn, 83)), 200 + i, (.5 + .35 * hash(sd + dayn, 84)) * (rg === 0 ? .6 : 1), 1.4); }
     if (fall && rg > 0 && !lite) for (let i = 0; i < 1 + (hash(dayn, 85) * 2 | 0); i++) addC('al', 0, .15 + .2 * hash(dayn + i, 86), H * (.12 + .05 * hash(dayn + i, 87)), 300 + i, .85, .9);
     if (rg > 0) for (let i = 0; i < (lite ? 2 : 3); i++) addC('hz', i % 2, .995, H * (.032 + .02 * hash(dayn + i, 88)), 400 + i, .55, .2);
+    if (rg === 4 && !lite) {    
+      for (let i = 0; i < 6; i++) { const sd = i * 5 + 17 * dayn; addC('sc', i % 2, .06 + .82 * (i + hash(sd, 64) * .6) / 6, H * (.3 - .036 * i) * (.8 + .4 * hash(sd, 65)), 500 + i, .34, .6); }
+    }
     clouds.sort((p, q) => q.z - p.z);    
     const bakedLite = bakeFn() ? true : false;
     for (const q of clouds) {
@@ -527,5 +540,15 @@
     return facing >= 0 ? mix(col, mix([255, 244, 224], [255, 168, 96], L.low), facing * (.1 + .22 * L.low) * L.day) : mix(col, [38, 48, 86], -facing * (.16 + .14 * L.low) * L.day);
   };
   const sunX = L => L.sun && L.sun.alt > 0 ? Math.sin(L.sun.da) : 0;    
-  window.RailSceneryParts = { u: { mix, rgb, hash, clamp, tri, sm, sunlit, sunX }, light, sky, thing() {} };
+   
+  const SHD = [];
+  function cloudShade(c, x, y, rx, ry, a, snow, flip) {
+    const k = snow ? 1 : 0; let cv = SHD[k];
+    if (!cv) {
+      cv = SHD[k] = document.createElement('canvas'); cv.width = 256; cv.height = 96; const g = cv.getContext('2d'), col = snow ? [62, 92, 158] : [12, 30, 52];
+      for (let i = 0; i < 13; i++) { const u = (i + .5) / 13, r = 20 + 18 * Math.sin(u * Math.PI) + 8 * hash(i, 951), px = 34 + 188 * u, py = 48 + (hash(i, 952) - .5) * 26, gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, rgb(col, .42)); gr.addColorStop(.55, rgb(col, .26)); gr.addColorStop(1, rgb(col, 0)); g.fillStyle = gr; g.fillRect(px - r, py - r, r * 2, r * 2); }
+    }
+    c.globalAlpha = a; if (flip) { c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(cv, -rx, y - ry, rx * 2, ry * 2); c.restore(); } else c.drawImage(cv, x - rx, y - ry, rx * 2, ry * 2); c.globalAlpha = 1;
+  }
+  window.RailSceneryParts = { cloudShade, u: { mix, rgb, hash, clamp, tri, sm, sunlit, sunX }, light, sky, thing() {} };
 })();

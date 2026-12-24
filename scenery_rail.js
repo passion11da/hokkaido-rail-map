@@ -235,13 +235,13 @@
   }
   function pSnowBank(g, w, h, rnd, C) {    
     const ph = [rnd() * TAU, rnd() * TAU, rnd() * TAU], hg = x => { const u = x / w, win = Math.sin(Math.PI * u); return h * (.4 + win * (.2 * Math.sin(TAU * u + ph[0]) + .14 * Math.sin(TAU * 2 * u + ph[1]) + .08 * Math.sin(TAU * 3 * u + ph[2]) + .2)); };
-    const top = x => h - hg(x);
+    const top = x => h - hg(x), crown = x => top(x) + h * (.05 + .05 * Math.sin(x / w * 9 + ph[1]) + .03 * Math.sin(x / w * 21 + ph[2])) + 1.5;
     const prof = () => { g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 3) g.lineTo(x, top(x)); g.lineTo(w, h); g.closePath(); };
     prof(); g.fillStyle = rgb(C([196, 210, 234], -.5, 0, .3), 1); g.fill();    
     g.save(); prof(); g.clip();
     const fg = g.createLinearGradient(0, h * .5, 0, h); fg.addColorStop(0, 'rgba(120,146,196,0)'); fg.addColorStop(1, 'rgba(110,136,190,.55)'); g.fillStyle = fg; g.fillRect(0, h * .5, w, h * .5);    
-    g.fillStyle = rgb(C([248, 250, 254], 0, 1, .5), 1); g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 3) g.lineTo(x, top(x)); for (let x = w; x >= 0; x -= 3) g.lineTo(x, top(x) + h * .1 + 2.5 * Math.sin(x * .13 + 1)); g.closePath(); g.fill();    
-    g.strokeStyle = rgb(C([120, 146, 190], -.8, 0, .3), .7); g.lineWidth = 1.5; g.beginPath(); for (let x = 0; x <= w; x += 3) { const y = top(x) + h * .1 + 2.5 * Math.sin(x * .13 + 1); x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    g.fillStyle = rgb(C([248, 250, 254], 0, 1, .5), 1); g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 3) g.lineTo(x, top(x)); for (let x = w; x >= 0; x -= 3) g.lineTo(x, crown(x)); g.closePath(); g.fill();    
+    g.strokeStyle = rgb(C([120, 146, 190], -.8, 0, .3), .22); g.lineWidth = Math.max(2, h * .03); g.beginPath(); for (let x = 0; x <= w; x += 3) { const y = crown(x) + g.lineWidth * .4; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
     const sy = h * (.62 + .08 * rnd());    
     g.strokeStyle = rgb(C([120, 144, 186], -.8, 0, .3), .6); g.lineWidth = Math.max(1.5, h * .014);
     g.beginPath(); g.moveTo(0, sy); for (let x = 0; x <= w; x += 6) g.lineTo(x, sy + 2.5 * Math.sin(x * .05 + ph[0]) + 1.5 * Math.sin(x * .17)); g.stroke();
@@ -659,7 +659,8 @@
       const x = mapX((i + .5) * Lm, dm), vr = (hash(i, seed) * 6) | 0, wpx = hpx * asp;
       if (x < -wpx || x > W + wpx) continue;
       const sp_ = spr(R, nm || 'bank', vr, hpx, asp, (g, w, h, rnd) => pSnowBank(g, w, h, rnd, C));
-      if (sp_) P.put(c, sp_, x, yb + 3, hpx, hash(i, seed + 1) < .5);
+      const u = i * Lm / 80, a = Math.floor(u), q = u - a, sq = q * q * (3 - 2 * q), hs = (.5 + .62 * (hash(a, seed + 7) * (1 - sq) + hash(a + 1, seed + 7) * sq)) * ({ 12: .7, 1: .95, 2: 1.1, 3: .8 }[se.m] || 1);    
+      if (sp_) { c.save(); c.translate(0, yb + 3); c.scale(1, hs); P.put(c, sp_, x, 0, hpx, hash(i, seed + 1) < .5); c.restore(); }
       else { c.fillStyle = rgb(R.lit([236, 240, 248], 1), 1); c.fillRect(x - wpx / 2, yb - hpx * .5, wpx, hpx * .5 + 3); }
     }
   }

@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<script>
+
+
+(function () {
+  var m = /[?&]kata=([a-z0-9-]+)/.exec(location.search), k = (m && m[1]) || window.RAIL_KATA_DEFAULT || 'a';
+  var r = document.documentElement;
+  if (k) r.setAttribute('data-kata', k);
+  if (k && k !== 'ima' && !/^#./.test(location.hash)) {
+    r.classList.add('intro');
+    var end = function () { r.classList.remove('intro'); removeEventListener('pointerdown', end); removeEventListener('keydown', end); };
+    setTimeout(end, 3800); addEventListener('pointerdown', end); addEventListener('keydown', end);
+  }
+})();
+</script>
+<title>北海道鉄道マップ</title>
+
+<style>
+
+:root {
+  color-scheme: dark;
+  --sea: #0a131d;
+  --ink: #f5efe4; --ink-soft: #bdb4a6;
+  --panel: #2b2723; --sheet: #2b2723;
+  --line: rgba(255, 236, 205, .17);
+  --lamp: #ffb54a; --ghost: #a8cdea; --ghost-ink: #16222e;
+  --pressed: #ffb54a; --pressed-ink: #2b2118;
+  --wash: rgba(255, 236, 205, .09);          
+  --notice-bg: #211e1b; --notice-ink: #ded6c9;
+  --shadow-card: 0 8px 22px -10px rgba(0, 0, 0, .65);
+  --glass: none;
+  --sign: #46a565;                           
+  --r-card: 16px; --r-chip: 12px; --t: .18s;
+  --display: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px)); --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+}
+:root.day {
+  color-scheme: light;
+  --ink: #332d27; --ink-soft: #6e655a;
+  --panel: #fffefb; --sheet: #fffefb;
+  --line: rgba(70, 52, 30, .17);
+  --lamp: #d96f0a; --ghost: #3d72a6; --ghost-ink: #ffffff;
+  --pressed: #d96f0a; --pressed-ink: #ffffff;
+  --wash: rgba(70, 52, 30, .07);
+  --notice-bg: #fffefb; --notice-ink: #4a4239;
+  --shadow-card: 0 8px 22px -12px rgba(70, 50, 20, .4);
+  --sign: #2f9150;
+}
+html, body { height: 100%; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--sea); color: var(--ink); transition: color .8s; font-family: var(--body); font-size: 14px; line-height: 1.6; overflow: hidden; -webkit-font-smoothing: antialiased; }
+#stage { position: relative; height: 100%; overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+canvas.drag { cursor: grabbing; }
+#veil { display: none; }
+
+
+.card { background: var(--panel); border-radius: var(--r-card); box-shadow: var(--shadow-card); transition: background .8s; }
+button, .chip { font: 500 13px/1 var(--body); color: var(--ink); background: var(--wash); border: 1.5px solid transparent; border-radius: 999px; padding: 9px 13px; cursor: pointer; transition: background var(--t), color var(--t), border-color var(--t); -webkit-tap-highlight-color: transparent; }
+button:hover, .chip:hover { border-color: var(--lamp); }
+button:active, .chip:active { transform: translateY(1px); }
+button:focus-visible, .chip:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+button[aria-pressed="true"], .chip[aria-pressed="true"] { background: var(--pressed); color: var(--pressed-ink); font-weight: 700; }
+.chip.quiet, button.quiet { background: transparent; color: var(--ink-soft); }
+.chip.quiet:hover, button.quiet:hover { color: var(--ink); }
+.chip.quiet[aria-pressed="true"], button.quiet[aria-pressed="true"] { background: var(--pressed); color: var(--pressed-ink); }
+.label { font: 700 11.5px/1 var(--body); color: var(--ink-soft); }
+.field { font: 400 14px/1.3 var(--body); color: var(--ink); background: var(--wash); border: 1.5px solid transparent; border-radius: 999px; padding: 8px 12px; outline: none; transition: border-color var(--t); }
+.field:focus { border-color: var(--lamp); }
+.field::placeholder { color: var(--ink-soft); opacity: 1; }
+.tag { display: inline-block; font: 700 10.5px/1 var(--body); padding: 3px 7px; border-radius: 999px; background: var(--wash); color: var(--ink-soft); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+.card { animation: rise var(--t) ease-out; }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } button, .chip { transition: none; } }
+
+.hud { position: absolute; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+
+
+#clock { top: max(14px, env(safe-area-inset-top, 0px)); left: var(--gutter-l); width: min(270px, calc(100% - 32px)); box-sizing: border-box; pointer-events: auto; background: var(--panel); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 12px 14px 12px; transition: background .8s; }
+#clock h1 { font: 700 13px/1.3 var(--body); margin: 0; padding-bottom: 7px; border-bottom: 4px solid var(--sign); }
+#time { font: 700 clamp(34px, 4.4vw, 42px)/1.1 var(--display); font-variant-numeric: tabular-nums; margin-top: 8px; }
+#date { font-size: 12px; color: var(--ink-soft); margin-top: 1px; }
+#count { margin-top: 6px; font-size: 13px; line-height: 1.5; }
+#count b { color: var(--lamp); font: 700 16px/1 var(--display); font-variant-numeric: tabular-nums; margin: 0 .1em; }
+#count .g { color: var(--ghost); }
+#searchSlot { position: relative; margin-top: 10px; }
+
+
+#controls { top: max(14px, env(safe-area-inset-top, 0px)); right: var(--gutter-r); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+#menuBtn { display: none; }
+#menuBtn[aria-pressed="true"], #menuBtn[aria-expanded="true"] { background: var(--pressed) !important; color: var(--pressed-ink); }
+
+#dock { transition: opacity .5s, transform .5s, visibility .5s; }
+@media (min-width: 641px) {
+  #controls.folded #dock { opacity: 0; transform: translateY(-6px); visibility: hidden; pointer-events: none; }
+  #controls.folded #menuBtn { display: block; position: absolute; top: 0; right: 0; background: var(--panel); box-shadow: var(--shadow-card); padding: 10px 16px; color: var(--ink); font-weight: 700; animation: rise .5s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) { #dock { transition: none; } }
+#dock { display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 10px; width: max-content; max-width: min(440px, calc(100vw - 32px)); box-sizing: border-box; }
+.grp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.grp > .label { width: 2.4em; flex: none; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.seg { display: flex; padding: 3px; gap: 2px; background: var(--wash); border-radius: 999px; }
+.seg button { background: transparent; padding: 8px 12px; color: var(--ink-soft); border-color: transparent; }
+.seg button:hover { color: var(--ink); border-color: transparent; }
+.seg button[aria-pressed="true"] { background: var(--pressed); color: var(--pressed-ink); }
+#yearRow { gap: 8px; padding-top: 2px; }
+label.yr { display: flex; align-items: center; gap: 10px; }
+label.yr span { font: 700 17px/1 var(--display); min-width: 5.2em; font-variant-numeric: tabular-nums; }
+#year { width: min(200px, 40vw); accent-color: var(--lamp); }
+span.km { font: 500 12.5px/1 var(--body); font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+span.km:empty { display: none; }
+.acts { border-top: 1.5px solid var(--line); padding-top: 9px; gap: 4px; }
+.acts button { background: transparent; color: var(--ink-soft); padding: 8px 10px; }
+.acts button:hover { color: var(--ink); }
+.acts button[aria-pressed="true"] { color: var(--pressed-ink); background: var(--pressed); }
+
+
+#follow { box-sizing: border-box; left: var(--gutter-l); bottom: calc(var(--notice-h, 40px) + 14px); width: min(520px, calc(100% - 32px)); padding: 14px 16px 14px; background: var(--panel); border-radius: var(--r-card); box-shadow: var(--shadow-card); animation: rise var(--t) ease-out; transition: background .8s; }
+#follow .kind { display: inline-block; font: 700 11.5px/1 var(--body); color: var(--pressed-ink); background: var(--lamp); padding: 5px 10px; border-radius: 999px; }
+#follow.is-ghost .kind { color: var(--ghost-ink); background: var(--ghost); }
+#follow h2 { font: 700 20px/1.35 var(--display); margin: 8px 0 0; }
+#follow .dir { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+#follow .now { margin-top: 10px; font: 700 15.5px/1.5 var(--body); }
+#follow .next { font-size: 12.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+#rib { position: static; display: block; width: 100%; height: 46px; margin-top: 10px; border-radius: 3px; cursor: default; touch-action: auto; color: var(--ink); }
+#follow .sum { font-size: 12px; color: var(--ink-soft); margin-top: 4px; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+#bar { position: relative; height: 16px; margin: 0 0 2px; }
+#bar::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px; border-radius: 1px; background: var(--line); }
+#bar i { position: absolute; top: 5px; width: 2px; height: 6px; border-radius: 1px; background: var(--ink-soft); opacity: .7; }
+#bar b { position: absolute; top: 2px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 0 3px var(--panel); }
+#follow.is-ghost #bar b { background: var(--ghost); }
+#follow .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-soft); }
+#win { position: static; display: block; width: 100%; height: 236px; margin-top: 12px; border-radius: 12px; cursor: default; touch-action: auto; }
+#follow .scene { transition: opacity .45s ease; margin-top: 7px; font-size: 12.5px; color: var(--ink-soft); min-height: 1.6em; }
+#follow .row { margin-top: 10px; justify-content: flex-start; }
+
+#follow.big { width: auto; right: var(--gutter-r); z-index: 2; display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 22px; }
+#follow.big .f-view { grid-column: 2; grid-row: 1 / 3; }
+#follow.big .row { grid-column: 1; align-self: end; }
+#follow.big #rib { margin-top: 0; }
+#follow.big #win { height: clamp(180px, 34vh, 400px); margin-top: 8px; }
+#stage:has(#follow:not([hidden])) #searchSlot, #stage:has(#follow:not([hidden])) #date { display: none; }
+@media (min-width: 641px) and (max-height: 860px) { #follow:not(.big) #win { height: max(120px, calc(100vh - 600px)); } }
+
+
+#notice { left: 0; right: 0; bottom: 0; display: flex; align-items: baseline; gap: 10px; padding: 9px var(--gutter-r) calc(9px + env(safe-area-inset-bottom, 0px)) var(--gutter-l); background: var(--notice-bg); box-shadow: inset 0 1.5px 0 var(--line); font-size: 12px; line-height: 1.55; color: var(--notice-ink); transition: background .8s; }
+#notice strong { flex: none; font: 700 11px/1 var(--body); color: var(--pressed-ink); background: var(--lamp); padding: 5px 9px; border-radius: 999px; }
+#hint { left: 50%; bottom: calc(var(--notice-h, 40px) + 16px); transform: translateX(-50%); font: 500 13px/1 var(--body); color: var(--ink); background: var(--panel); padding: 9px 14px; border-radius: 999px; box-shadow: var(--shadow-card); white-space: nowrap; transition: opacity .6s; }
+
+
+#about { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 8, 6, .55); padding: 16px; z-index: 9; }
+#about .sheet { max-width: 580px; max-height: 100%; overflow: auto; background: var(--sheet); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 24px 26px; box-sizing: border-box; animation: rise var(--t) ease-out; }
+#about h2 { font: 700 20px/1.4 var(--display); margin: 0 0 10px; padding-bottom: 8px; border-bottom: 4px solid var(--sign); }
+#about h3 { font: 700 13px/1.3 var(--body); color: var(--lamp); margin: 20px 0 6px; }
+#about p, #about li { font-size: 13.5px; line-height: 1.8; color: var(--notice-ink); margin: 0 0 6px; overflow-wrap: anywhere; }
+#about ul { margin: 0; padding-left: 1.2em; }
+#about a { color: var(--ghost); }
+
+
+@media (max-width: 640px) {
+  #clock { width: calc(100% - 32px - 82px); padding: 10px 12px; }
+  #time { font-size: 32px; }
+  #menuBtn { display: block; background: var(--panel); box-shadow: var(--shadow-card); padding: 11px 16px; font-weight: 700; }
+  #dock { display: none; width: min(340px, calc(100vw - 32px)); max-width: none; }
+  #controls.open #dock { display: flex; }
+  #controls { z-index: 6; }
+  #follow { width: calc(100% - 32px); padding: 12px 13px 12px; }
+  #follow h2 { font-size: 18px; }
+  #win { height: 150px; }
+  #follow .sum, #follow .ends { display: none; }
+  #follow .row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #follow .row button { flex: none; }
+  #follow.big { display: block; }
+  #follow.big #win { height: 30vh; }
+  #follow.big .dir, #follow.big .next, #follow.big .sum, #follow.big .ends { display: none; }
+  #rib { height: 38px; }
+  #notice { font-size: 11px; gap: 8px; }
+  #hint { display: none; }
+}
+
+
+:root[data-kata="a"], :root[data-kata="b"], :root[data-kata="c"] {
+  --display: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", "Noto Sans JP", "Yu Gothic", sans-serif;
+  --body: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", "Noto Sans JP", "Yu Gothic", sans-serif;
+}
+:root[data-kata="a"] { --r-card: 10px; --r-chip: 6px; --panel: rgba(12, 18, 26, .74); --sheet: #121a24; --ink: #eef2f5; --ink-soft: #a9b6c1; --line: rgba(220, 232, 245, .16); --lamp: #9fd65a; --pressed: rgba(159, 214, 90, .2); --pressed-ink: #c6ec96; --on-lamp: #142008; --wash: rgba(220, 232, 245, .08); --notice-bg: rgba(6, 10, 16, .72); --notice-ink: #c9d3db; --shadow-card: 0 10px 30px -14px rgba(0, 0, 0, .7); }
+:root[data-kata="a"].day { --panel: rgba(252, 250, 246, .88); --sheet: #fcfaf6; --ink: #1f2a33; --ink-soft: #5d6b75; --line: rgba(30, 42, 52, .14); --lamp: #2f7d14; --pressed: rgba(47, 125, 20, .12); --pressed-ink: #245f10; --on-lamp: #ffffff; --wash: rgba(30, 42, 52, .06); --notice-bg: rgba(252, 250, 246, .82); --notice-ink: #3c4750; }
+:root[data-kata="a"] button, :root[data-kata="a"] .chip, :root[data-kata="a"] .seg, :root[data-kata="a"] .field, :root[data-kata="a"] .tag { border-radius: var(--r-chip); }
+:root[data-kata="a"] button[aria-pressed="true"], :root[data-kata="a"] .chip[aria-pressed="true"] { font-weight: 600; }
+:root[data-kata="a"] #clock { background: none; box-shadow: none; padding: 4px 2px; width: min(330px, calc(100% - 32px)); }
+:root[data-kata="a"] #clock h1 { border: 0; padding: 0; font: 600 13px/1.3 var(--body); letter-spacing: .08em; color: var(--ink-soft); }
+:root[data-kata="a"] #time { font: 400 clamp(52px, 6vw, 72px)/1 var(--display); letter-spacing: .01em; margin-top: 6px; }
+:root[data-kata="a"] #clock h1, :root[data-kata="a"] #time, :root[data-kata="a"] #date, :root[data-kata="a"] #count { text-shadow: 0 1px 14px var(--sea), 0 0 3px var(--sea); }
+:root[data-kata="a"] #count b { font: 600 17px/1 var(--display); }
+:root[data-kata="a"] #follow { background: rgba(12, 18, 26, .9); }
+:root[data-kata="a"].day #follow { background: rgba(252, 250, 246, .94); }
+:root[data-kata="a"] #follow .kind, :root[data-kata="a"] #notice strong { border-radius: 4px; }
+:root[data-kata="a"] #notice strong { color: #1a1206; background: #ffb54a; }   
+:root[data-kata="a"] #follow .kind, :root[data-kata="a"] #board .b-k { color: var(--on-lamp); }
+:root[data-kata="a"] #follow h2, :root[data-kata="a"] #about h2 { font-weight: 600; }
+:root[data-kata="a"] #about h2 { border-bottom: 1px solid var(--line); }
+:root[data-kata="a"] #board .b-sign { border-radius: 6px; }
+
+:root[data-kata="c"] { --r-card: 10px; --r-chip: 6px; --panel: rgba(12, 18, 26, .74); --sheet: #121a24; --ink: #eef2f5; --ink-soft: #a9b6c1; --line: rgba(220, 232, 245, .16); --lamp: #ffc061; --pressed: rgba(255, 192, 97, .2); --pressed-ink: #ffd28a; --wash: rgba(220, 232, 245, .08); --notice-bg: rgba(6, 10, 16, .72); --notice-ink: #c9d3db; --shadow-card: 0 10px 30px -14px rgba(0, 0, 0, .7); }
+:root[data-kata="c"].day { --panel: rgba(252, 250, 246, .88); --sheet: #fcfaf6; --ink: #1f2a33; --ink-soft: #5d6b75; --line: rgba(30, 42, 52, .14); --lamp: #c25a00; --pressed: rgba(194, 90, 0, .13); --pressed-ink: #94420a; --wash: rgba(30, 42, 52, .06); --notice-bg: rgba(252, 250, 246, .82); --notice-ink: #3c4750; }
+:root[data-kata="c"] button, :root[data-kata="c"] .chip, :root[data-kata="c"] .seg, :root[data-kata="c"] .field, :root[data-kata="c"] .tag { border-radius: var(--r-chip); }
+:root[data-kata="c"] button[aria-pressed="true"], :root[data-kata="c"] .chip[aria-pressed="true"] { font-weight: 600; }
+:root[data-kata="c"] #clock { background: none; box-shadow: none; padding: 4px 2px; width: min(330px, calc(100% - 32px)); }
+:root[data-kata="c"] #clock h1 { border: 0; padding: 0; font: 600 13px/1.3 var(--body); letter-spacing: .08em; color: var(--ink-soft); }
+:root[data-kata="c"] #time { font: 200 clamp(52px, 6vw, 72px)/1 var(--display); letter-spacing: .01em; margin-top: 6px; }
+:root[data-kata="c"] #clock h1, :root[data-kata="c"] #time, :root[data-kata="c"] #date, :root[data-kata="c"] #count { text-shadow: 0 1px 14px var(--sea), 0 0 3px var(--sea); }
+:root[data-kata="c"] #count b { font: 600 17px/1 var(--display); }
+:root[data-kata="c"] #follow .kind, :root[data-kata="c"] #notice strong { border-radius: 4px; }
+:root[data-kata="c"] #notice strong { color: #1a1206; }
+:root[data-kata="c"] #follow h2, :root[data-kata="c"] #about h2 { font-weight: 600; }
+:root[data-kata="c"] #about h2 { border-bottom: 1px solid var(--line); }
+:root[data-kata="c"] #board .b-sign { border-radius: 6px; }
+
+:root[data-kata="b"] { --r-card: 4px; --r-chip: 3px; --panel: #15181c; --sheet: #15181c; --ink: #f2f2ef; --ink-soft: #a7aaae; --line: rgba(255, 255, 255, .14); --lamp: #ffaa1f; --pressed: #ffaa1f; --pressed-ink: #15181c; --wash: rgba(255, 255, 255, .08); --notice-bg: #111316; --notice-ink: #d6d7d4; --ghost: #8fc3f0; --ghost-ink: #10161c; --shadow-card: 0 8px 22px -12px rgba(0, 0, 0, .6); }
+:root[data-kata="b"].day { --panel: #15181c; --sheet: #15181c; --ink: #f2f2ef; --ink-soft: #a7aaae; --lamp: #ffaa1f; --pressed: #ffaa1f; --pressed-ink: #15181c; --wash: rgba(255, 255, 255, .08); --notice-bg: #111316; --notice-ink: #d6d7d4; color-scheme: dark; }
+:root[data-kata="b"] button, :root[data-kata="b"] .chip, :root[data-kata="b"] .seg, :root[data-kata="b"] .field, :root[data-kata="b"] .tag { border-radius: var(--r-chip); }
+:root[data-kata="b"] #clock { padding: 0; overflow: hidden; width: min(320px, calc(100% - 32px)); }
+:root[data-kata="b"] #clock h1 { border: 0; margin: 0; padding: 8px 14px 7px; font: 700 13px/1.2 var(--body); letter-spacing: .06em; background: #f2f2ef; color: #15181c; }
+:root[data-kata="b"] #time { padding: 8px 14px 0; font: 700 clamp(38px, 4.2vw, 48px)/1.05 var(--display); color: #ffaa1f; letter-spacing: .04em; text-shadow: 0 0 12px rgba(255, 160, 20, .35); }
+:root[data-kata="b"] #date { padding: 2px 14px 0; }
+:root[data-kata="b"] #count { padding: 0 14px; }
+:root[data-kata="b"] #count b { color: #ffaa1f; }
+:root[data-kata="b"] #searchSlot { padding: 0 12px 12px; }
+:root[data-kata="b"] #follow .kind, :root[data-kata="b"] #notice strong, :root[data-kata="b"] #board .b-k { border-radius: 2px; }
+:root[data-kata="b"] #follow h2 { font-weight: 700; color: #ffaa1f; }
+:root[data-kata="b"] #follow .now { color: #f2f2ef; }
+:root[data-kata="b"] #win { border-radius: 2px; }
+:root[data-kata="b"] #about h2 { border-bottom: 4px solid #ffaa1f; }
+:root[data-kata="b"] #board .b-sign { border-radius: 2px; }
+
+
+#controls, #tourBar, #searchSlot, #hint, #count { transition: opacity 1.2s ease; }
+:root.intro #controls, :root.intro #tourBar, :root.intro #searchSlot, :root.intro #hint, :root.intro #count { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #controls, #tourBar, #searchSlot, #hint, #count { transition: none; } }
+
+
+
+#clock::before { content: ""; position: absolute; z-index: -1; inset: -40px -70px -34px -40px; pointer-events: none; background: radial-gradient(closest-side, var(--sea) 25%, transparent); opacity: 0; transition: opacity .5s; }
+html.near #clock::before { opacity: .82; }
+
+#unfollowBtn { position: absolute; top: 12px; right: 12px; padding: 9px 14px; font-weight: 700; }
+#follow .f-head h2 { padding-right: 76px; }
+#follow.big .f-head h2 { padding-right: 0; }
+#follow .row.main { margin-top: 8px; }
+#follow .row.sub { margin-top: 4px; gap: 0 4px; }
+#follow .row.sub button { background: transparent; color: var(--ink-soft); padding: 8px 9px; font-size: 12.5px; font-weight: 500; }
+#follow .row.sub button:hover { color: var(--ink); }
+#follow.big { grid-template-rows: auto 1fr auto; }
+#follow.big .f-view { grid-row: 1 / 4; }
+#follow.big .row.main { grid-row: 2; align-self: end; }
+#follow.big .row.sub { grid-row: 3; }
+#follow.big #rib { width: calc(100% - 96px); }
+#follow.big #bar { width: calc(100% - 96px); }
+#follow.big .ends { width: calc(100% - 96px); }
+
+#zoomBar { right: var(--gutter-r); bottom: calc(var(--notice-h, 40px) + 14px); display: flex; flex-direction: column; background: var(--panel); border-radius: var(--r-card); box-shadow: var(--shadow-card); overflow: hidden; transition: opacity .5s; }
+#zoomBar button { width: 44px; height: 40px; padding: 0; border-radius: 0 !important; background: transparent; font-size: 20px; line-height: 1; }
+#zoomBar button:hover { background: var(--wash); border-color: transparent; }
+#zoomBar button + button { border-top: 1px solid var(--line); }
+#zoomBar #zoomAll { font: 700 12.5px/1 var(--body); }
+html.lm-open #zoomBar, #stage:has(#follow.big:not([hidden])) #zoomBar, :root.intro #zoomBar { opacity: 0; visibility: hidden; }
+
+html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { display: none; }
+@media (max-width: 640px) {
+  #follow .row button { min-height: 40px; }
+  #follow .row { flex-wrap: wrap; overflow: visible; }
+  #follow .row.main button { flex: 1 1 auto; padding: 9px 8px; }
+  #follow .row.sub button { min-height: 34px; padding: 6px 8px; }
+  #follow.big #rib, #follow.big #bar { width: 100%; }
+  #follow.big .f-head h2 { padding-right: 76px; }
+  #follow.big #win { height: 33vh; }
+  #zoomIn, #zoomOut { display: none; }
+  #zoomBar #zoomAll { border: 0; width: 56px; height: 42px; }
+  #zoomBar { bottom: calc(var(--notice-h, 40px) + 72px); }
+  
+  #stage:has(#follow:not([hidden])) #zoomBar, #stage:has(#board:not([hidden])) #zoomBar { display: none; }
+  html:not(.touring) #stage:has(#follow:not([hidden])) #tourBar .tour-row, #stage:has(#board:not([hidden])) #tourBar .tour-row { display: none; }
+  :root[data-kata] #stage:has(#follow:not([hidden])) #time, :root[data-kata] #stage:has(#board:not([hidden])) #time { font-size: 30px; margin-top: 2px; }
+  #stage:has(#follow:not([hidden])) #count, #stage:has(#board:not([hidden])) #count, #stage:has(#board:not([hidden])) #searchSlot, #stage:has(#board:not([hidden])) #date { display: none; }
+}
+
+@media (max-height: 520px) {
+  #menuBtn { display: block; background: var(--panel); box-shadow: var(--shadow-card); padding: 11px 16px; font-weight: 700; }
+  #dock { display: none; } #controls.open #dock { display: flex; } #controls { z-index: 6; }
+  :root[data-kata] #time { font-size: 32px; margin-top: 2px; }
+  :root[data-kata] #clock { width: 190px; }
+  #follow, #follow.big { width: auto; right: var(--gutter-r); display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); grid-template-rows: 1fr auto auto; column-gap: 16px; padding: 10px 14px; }
+  #follow .f-view, #follow.big .f-view { grid-column: 2; grid-row: 1 / 4; }
+  #follow .row.main { grid-column: 1; grid-row: 2; } #follow .row.sub, #follow .sum, #follow .ends, #follow .next, #follow .scene { display: none; }
+  #follow #win, #follow:not(.big) #win { height: 34vh; } #follow.big #win { height: 46vh; } #rib { height: 30px; width: calc(100% - 96px); } #bar { width: calc(100% - 96px); }
+  #follow .row button { padding: 8px 9px; font-size: 12px; }
+  #follow .f-head h2 { font-size: 16px; padding-right: 0; }
+  #stage:has(#follow:not([hidden])) #zoomBar, #stage:has(#board:not([hidden])) #zoomBar { display: none; }
+  html:not(.touring) #stage:has(#follow:not([hidden])) #tourBar .tour-row, #stage:has(#board:not([hidden])) #tourBar .tour-row { display: none; }
+}
+</style>
+
+<div id="stage">
+  <canvas id="map" aria-label="北海道の地図の上を、推定の位置で列車の光が走る"></canvas>
+  <div id="veil"></div>
+
+  <div class="hud" id="clock">
+    <h1>北海道鉄道マップ</h1>
+    <div id="time">--:--:--</div>
+    <div id="date"></div>
+    <div id="count"></div>
+    <div id="searchSlot"></div>
+  </div>
+
+  <div class="hud" id="controls">
+    <button id="menuBtn" aria-expanded="false" aria-controls="dock">操作</button>
+    <div class="card" id="dock">
+      <div class="grp">
+        <span class="label">時間</span>
+        <div class="seg" role="group" aria-label="時間の速さ">
+          <button id="sp1" aria-pressed="true">実時間</button>
+          <button id="sp60" aria-pressed="false">60倍</button>
+          <button id="sp600" aria-pressed="false">600倍</button>
+        </div>
+        <button id="nowBtn" class="quiet">いまに戻る</button>
+      </div>
+      <div class="grp">
+        <span class="label">表示</span>
+        <div class="seg" role="group" aria-label="どの時代を見るか">
+          <button id="m-overlay" aria-pressed="true">いま+ありし日</button>
+          <button id="m-now" aria-pressed="false">いまだけ</button>
+          <button id="m-year" aria-pressed="false">年を選ぶ</button>
+        </div>
+      </div>
+      <div class="row" id="yearRow" hidden>
+        <label class="yr"><span id="yearOut">2005年ごろ</span><input id="year" type="range" min="1950" max="2026" step="1" value="2005" aria-label="見る年"></label>
+        <button id="yearPlay" aria-pressed="false">▶ 再生</button>
+        <span class="km" id="yearKm"></span>
+      </div>
+      <div class="row acts">
+        <button id="pickBtn">どれか1本に乗る</button>
+        <button id="wideBtn">全体を見る</button>
+        <button id="aboutBtn">この地図について</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud" id="follow" hidden>
+    <div class="f-head">
+      <div class="kind" id="fKind"></div>
+      <h2 id="fName"></h2>
+      <div class="dir" id="fDir"></div>
+      <div class="now" id="fNow"></div>
+      <div class="next" id="fNext"></div>
+    </div>
+    <div class="f-view">
+      <canvas id="rib" aria-label="始点から終点までの、線路の横顔(標高と、窓の外の土地。点線はトンネル)"></canvas>
+      <div id="bar"></div>
+      <div class="ends"><span id="fFrom"></span><span id="fTo"></span></div>
+      <div class="sum" id="fSum"></div>
+      <canvas id="win" aria-label="この列車の窓から見えるはずの風景(土地利用と標高からの絵)"></canvas>
+      <div class="scene" id="fScene"></div>
+    </div>
+    <div class="row main"><button id="sideBtn">反対の窓を見る</button><button id="bigBtn">車窓を大きく</button><button id="soundBtn" hidden aria-pressed="false">音を出す</button></div>
+    <div class="row sub"><button id="ekiBtn" hidden></button><button id="guideBtn" aria-pressed="true">車窓の案内を消す</button><button id="frameBtn" aria-pressed="true">窓枠を外す</button></div>
+    <button id="unfollowBtn" title="追いかけるのをやめて、地図に戻る(Esc)">降りる</button>
+  </div>
+
+  <div class="hud" id="zoomBar" role="group" aria-label="地図の大きさ">
+    <button id="zoomIn" aria-label="地図を大きく">+</button><button id="zoomOut" aria-label="地図を小さく">−</button><button id="zoomAll" hidden>全体</button>
+  </div>
+  <div class="hud" id="tourBar"></div>
+  <div class="hud" id="searchBox"></div>
+  <div class="hud" id="lineMap"></div>
+  <div class="hud" id="hint">光を押すと、その列車を追いかけます</div>
+
+  <div class="hud" id="notice"><strong>推定表示</strong>おおよその本数と速さから作ったダイヤで走らせています。実際の列車の位置や運行とは違います。運行情報ではありません。</div>
+
+  <div id="about" hidden>
+    <div class="sheet" role="dialog" aria-labelledby="aboutTitle">
+      <h2 id="aboutTitle">この地図について</h2>
+      <p>北海道のどこを列車が走っているかを、ぼんやり眺めるための地図です。光の位置はすべて推定で、実際の運行とは違います。遅れや運休は映りません。鉄道会社とは関係のない、個人の習作です。</p>
+      <h3>列車の走らせ方</h3>
+      <p>系統ごとに「1日に何本、どのくらいの時間で、どの駅に止まるか」を、公開されている記述(ウィキペディア日本語版の路線・列車の記事、報道)で確かめられる範囲で確かめ、そこから作ったダイヤで走らせています。確かめられなかった値は推定です。発車の時刻は、ほとんどが等間隔に近い推定です。JR北海道の時刻表のデータは取り込んでいません。函館市電だけは、函館市企業局が公開している GTFS-JP(時刻表のオープンデータ)から、1日の本数・始発と最終・所要時間を使っています(発車の時刻そのものは使わず推定です。時刻の案内ではありません)。</p>
+      <p>青い光と点線は、いまは線路がなくなった区間を、なくなる前のころのおおよその本数で走る「ありし日の列車」です。「2005年ごろ」を選ぶと、2005年ごろの線路だけの地図になり、その時代の列車が走ります(本数は、いまの値や廃止前のころの値をそのまま使った近似です)。</p>
+      <h3>出典</h3>
+      <ul>
+        <li>線路と駅:「国土数値情報(鉄道データ)2024年度版・2005年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html</a> を加工して作成</li>
+        <li>本数・所要時間・停車駅の確かめ:ウィキペディア日本語版の各路線・列車の記事(数字と駅名だけを参照。<a href="https://ja.wikipedia.org/" target="_blank" rel="noopener">https://ja.wikipedia.org/</a>)。地下鉄の所要時間:札幌市「地下鉄乗車料金・定期料金・区数表等」(CC BY 4.0、<a href="https://ckan.pf-sapporo.jp/" target="_blank" rel="noopener">https://ckan.pf-sapporo.jp/</a>)</li>
+        <li>駅のよみがな:ウィキペディア日本語版の各駅の記事(読みだけを参照)</li>
+        <li>駅名の由来(一部の駅):ウィキペディア日本語版の市町村の記事を読んで、短く書き直したもの(諸説あるものは、そう書いています)</li>
+        <li>函館市電の本数・始発と最終・所要時間:函館市企業局「函館市電」GTFS-JP(2026年8月15日〜2027年8月14日)、公共交通オープンデータセンター <a href="https://ckan.odpt.org/dataset/hakodate_city_alllines" target="_blank" rel="noopener">https://ckan.odpt.org/dataset/hakodate_city_alllines</a> から取得し、加工して使用。原本の取得先:<a href="https://developer.odpt.org/" target="_blank" rel="noopener">https://developer.odpt.org/</a>。利用条件:GTFS-RU ライセンス(<a href="licenses/GTFS-RU-license-ODPT.pdf">写し</a>)。時刻の案内には使っていません</li>
+        <li>車窓の風景:「国土数値情報(土地利用細分メッシュデータ)2021年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-2021.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-2021.html</a> と「国土数値情報(標高・傾斜度5次メッシュデータ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-G04-d.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-G04-d.html</a> を加工して作成</li>
+        <li>車窓の道と森の木の種類:「国土数値情報(道路データ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N13-2024.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N13-2024.html</a>2024年度版、「国土数値情報(国有林野データ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A45.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A45.html</a>2019年度版 を加工して作成</li>
+        <li>車窓の街並み・湖・空港:「国土数値情報(都市地域土地利用細分メッシュデータ)2021年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-u-2021.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-u-2021.html</a>、「国土数値情報(人口集中地区データ)2020年」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A16-2020.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A16-2020.html</a>、「国土数値情報(湖沼データ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html</a>、「国土数値情報(空港データ)2021年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-C28-2021.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-C28-2021.html</a> を加工して作成</li>
+        <li>陸の形と、駅のある市町村:「国土数値情報(行政区域データ)2025年版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html</a> を加工して作成</li>
+      </ul>
+      <p>車窓は写真ではありません。線路に沿って100mごとに、左右の土地の使われ方(森・田・畑・まち・水。50m〜5km先)と山の高さ(32km先まで)を拾い、列車の窓の高さから真横を見た遠近法で描いた絵です。窓に何が見えるかは、近くの森や家と遠くの山の、見上げる角度を比べて決めています(線路ぎわが深い森なら山は隠れ、家が建てこんでいれば軒のあいだからだけ見えます)。6.5kmより遠くの山は、線路の2kmごとの点から方角2度ごとに見渡した稜線です(地球の丸みも入れています)。家の軒数は、まわりの建物用地の割合と人口集中地区から決めた目安です。踏切・並んで走る道・上をまたぐ道は、国の道路データの位置と幅で描いています(踏切の設備と、走る車・待つ車は想像です。踏切かどうかは、高架でない道が線路と交わることからの推定です)。国有林の中では、区画ごとの樹種と林齢で木を描き、ほかの森は、まわり4kmの国有林に多い木で描いています。山の名前は、位置と標高から計算して、窓から見えるはずのものだけに付けています(天気や木の葉で隠れることは考えていません)。名前は、見えているあいだ出ています(手前の山にかくれるかどうかは計算していますが、手前の建物や木にかくれることは考えていません)。大きな建物と橋(さっぽろテレビ塔・JRタワー・エスコンフィールド・白鳥大橋)は、位置と高さを公開の資料で確かめて、本当に見える向きと大きさで描いています(形は簡単にしています)。左下の川・湖・海・名所の名前と一言は、手で書いた表です。車窓の案内は、ボタンで消せます。すれ違う列車は、同じ時刻に走っているはずの列車の位置の計算から出しています(複線の区間の、右の窓だけ。編成の長さと色は想像です)。山の形と方角、海の見える側、森や畑の続く長さは実際の土地に対応しますが、木や家の1つ1つは想像で置いています。トンネルと橋は標高と川から推定したものです。遠くの高い山は、高さを強めて描いています(300mまでの丘はそのまま、1,000m以上は1.5倍)。空の明るさと色、太陽と月の位置、月の満ち欠け、ものの影の向きと長さは、その日時とその場所から計算しています(地図の昼と夜は時計で切り替えているので、夏の朝や冬の夕方は、車窓と地図で明るさが違うことがあります)。雲、降る雪や舞う落ち葉、波、畑の作物、雪の積もり方、線路わきの草花や柵、シカやキツネや鳥などの生きものは想像で置いたもので、その日の天気や、その場所に実際にあるものではありません(雪は冬の時間帯のおよそ半分に降らせています。生きものは、その土地と季節と時刻に見られる種類を、まれに置いています)。窓枠も、実在の車両の写しではない想像の絵で、「窓枠を外す」で消せます。ありし日の列車の車窓も、いまの土地利用で描いています。</p>
+      <p id="aboutScale"></p>
+      <p>加工の中身:北海道の部分を取り出し、線を間引き、駅を線路に結びつけています。国が作成したものではありません。位置には誤差があります。</p>
+      <h3>展示や授業で使うとき</h3>
+      <p>駅を1つ選んで、その駅に来る列車を映しておけます。置き方は <a href="okikata.html">置き方の説明</a> にあります。</p>
+      <div class="row" style="margin-top:14px"><button id="aboutClose">閉じる</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="data/hokkaido.js"></script>
+<script src="data/relief.js"></script>
+<script src="data/towns.js"></script>
+<script src="data/yurai.js"></script>
+<script src="scenery_sky.js"></script>
+<script src="scenery_sprites.js"></script>
+<script src="scenery_x.js"></script>
+<script src="scenery_things.js"></script>
+<script src="scenery_plants.js"></script>
+<script src="scenery_builds.js"></script>
+<script src="scenery_grove.js"></script>
+<script src="data/peaks.js"></script>
+<script src="scenery_map.js"></script>
+<script src="data/guide.js"></script>
+<script src="scenery_guide.js"></script>
+<script src="scenery_life.js"></script>
+<script src="scenery_rail.js"></script>
+<script src="scenery_air.js"></script>
+<script src="scenery_frame.js"></script>
+<script src="scenery.js"></script>
+<script src="app.js"></script>
+<script src="tour.js"></script>
+<script src="search.js"></script>
+<script src="board.js"></script>
+<script src="data/lines.js"></script>
+<script src="data/yomi.js"></script>
+<script src="diagram.js"></script>
+<script src="sound.js"></script>

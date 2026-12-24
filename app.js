@@ -1,0 +1,852 @@
+ 
+(() => {
+  'use strict';
+  const D = window.RAIL_DATA;
+  const KM = 111.32, COS = Math.cos(43.5 * Math.PI / 180), DAY = 86400;
+  const $ = id => document.getElementById(id);
+  let fontCache = null, fontAt = 0; const FONT = () => { const now = performance.now(); if (!fontCache || now - fontAt > 3000) { fontCache = getComputedStyle(document.body).fontFamily; fontAt = now; } return fontCache; };
+  const cv = $('map'), cx2 = cv.getContext('2d');
+
+   
+  function decode(flat) {
+    const n = flat.length / 2, X = new Float64Array(n), Y = new Float64Array(n);
+    let x = 0, y = 0;
+    for (let i = 0; i < n; i++) { x += flat[2 * i]; y += flat[2 * i + 1]; X[i] = x * 1e-5 * COS; Y[i] = y * 1e-5; }
+    return { X, Y, n };
+  }
+  const coast = D.coast.map(decode);
+  const tracks = D.tracks.map(t => ({ ...decode(t.p), name: t.n, kind: t.k, gone: !!t.g }));
+  const labels = D.labels.map(l => ({ name: l[0], x: l[1] * COS, y: l[2], ghost: !!l[3] }));
+
+  const KIND = {
+    local:     { label: '普通列車', color: [255, 196, 107], dayColor: [212, 118, 14], r: 2.6, dwell: 40, pen: 45 },
+    rapid:     { label: '快速',     color: [255, 214, 140], dayColor: [226, 150, 20], r: 2.8, dwell: 40, pen: 45 },
+    express:   { label: '特急',     color: [255, 240, 205], dayColor: [200, 58, 44], r: 3.4, dwell: 60, pen: 60 },
+    shinkansen:{ label: '新幹線',   color: [150, 240, 215], dayColor: [0, 140, 122], r: 3.6, dwell: 60, pen: 90 },
+    subway:    { label: '地下鉄',   color: [140, 180, 255], dayColor: [44, 98, 214], r: 1.9, dwell: 25, pen: 20, city: true },
+    tram:      { label: '路面電車', color: [205, 170, 255], dayColor: [128, 78, 204], r: 1.7, dwell: 20, pen: 15, city: true },
+    ghost:     { label: 'ありし日の列車(2005年ごろ)', color: [191, 227, 255], dayColor: [74, 124, 176], r: 2.8, dwell: 40, pen: 45 },
+  };
+  const hm = s => { const [h, m] = s.split(':').map(Number); return h * 3600 + m * 60; };
+  function rnd(seed) { let t = seed += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+
+   
+  const KATA = document.documentElement.dataset.kata || '';
+   
+   
+  
+
+  const COMPANY = KATA && KATA !== 'ima' ? {
+    'subway-namboku': [[120, 220, 120], [0, 128, 0]], 'subway-tozai': [[255, 196, 100], [226, 136, 0]], 'subway-toho': [[130, 190, 255], [0, 112, 224]],
+    'sapporo-tram': [[110, 228, 190], [0, 150, 112]], 'e-sapporo-tram': [[110, 228, 190], [0, 150, 112]],
+    'hakodate-tram': [[255, 140, 160], [214, 24, 58]], 'isaribi': [[140, 190, 240], [36, 109, 172]],
+  } : {};
+  const JR_LINE = [[150, 208, 92], [64, 138, 34]];    
+   
+  const TRACK_COMPANY = KATA && KATA !== 'ima' ? { '南北線': 'subway-namboku', '東西線': 'subway-tozai', '東豊線': 'subway-toho', '1条線': 'sapporo-tram', '山鼻線': 'sapporo-tram', '山鼻西線': 'sapporo-tram', '都心線': 'sapporo-tram', '本線': 'hakodate-tram', '大森線': 'hakodate-tram', '宝来・谷地頭線': 'hakodate-tram', '湯の川線': 'hakodate-tram', '道南いさりび鉄道線': 'isaribi' } : {};
+  const LANDUSE = KATA === 'c' || /[?&]land=1/.test(location.search);
+  const RELIEF = KATA && KATA !== 'ima' && window.RAIL_RELIEF ? (() => {
+    const R = window.RAIL_RELIEF, im = new Image(); im.src = R.img;
+    let lu = null; if (LANDUSE && R.land) { lu = new Image(); lu.src = R.land; }
+    return { ...R, im, lu };
+  })() : null;
+  const HIST = window.RAIL_HISTORY || null;    
+  const routes = D.routes.concat(HIST ? HIST.routes : []).map((r, ri) => {
+    const g = decode(r.p), cum = new Float64Array(g.n);
+    for (let i = 1; i < g.n; i++) cum[i] = cum[i - 1] + Math.hypot(g.X[i] - g.X[i - 1], g.Y[i] - g.Y[i - 1]) * KM;
+    const len = cum[g.n - 1], sc = len / r.km, K = KIND[r.kind];
+    const stops = r.stops.map(s => ({ name: s[0], d: Math.min(len, s[1] * sc) }));
+    const dwell = r.dwell || K.dwell;
+     
+    let spd = r.speed;
+    if (r.minutes) { const run = r.minutes * 60 - (stops.length - 2) * dwell - (stops.length - 1) * K.pen; if (run > 60) spd = len / run * 3600; }
+    const runs = [0, 1].map(dir => {
+      const st = dir ? stops.map(s => ({ name: s.name, d: len - s.d })).reverse() : stops;
+      const tl = [{ name: st[0].name, d: st[0].d, arr: 0, dep: 60 }];
+      for (let i = 1; i < st.length; i++) {
+        const arr = tl[i - 1].dep + (st[i].d - st[i - 1].d) / spd * 3600 + K.pen;
+        tl.push({ name: st[i].name, d: st[i].d, arr, dep: arr + (i < st.length - 1 ? dwell : 45) });
+      }
+      const pick = v => Array.isArray(v) ? v[dir] : v;    
+      const first = hm(pick(r.first) || '06:00'), last = hm(pick(r.last) || '21:30'), n = r.count, deps = [];
+      const gap = n > 1 ? (last - first) / (n - 1) : 0;
+      if (r.dep) for (const s of r.dep[dir] || []) deps.push(hm(s) - 60);    
+      else for (let i = 0; i < n; i++) {
+        const j = (rnd(ri * 1000 + dir * 500 + i) - .5) * Math.min(gap * .5, 600);
+        deps.push(first + gap * i + (dir ? gap * .45 : 0) + j);
+      }
+      return { tl, dur: tl[tl.length - 1].dep, deps };
+    });
+    return { ...r, g, cum, len, stops, runs, K, ghost: r.kind === 'ghost' };
+  });
+
+  function at(route, d, out) {
+    const c = route.cum; let lo = 0, hi = c.length - 1;
+    d = Math.max(0, Math.min(route.len, d));
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= d) lo = m; else hi = m; }
+    const f = c[hi] > c[lo] ? (d - c[lo]) / (c[hi] - c[lo]) : 0, g = route.g;
+    out.x = g.X[lo] + (g.X[hi] - g.X[lo]) * f; out.y = g.Y[lo] + (g.Y[hi] - g.Y[lo]) * f;
+    return out;
+  }
+   
+  function ease(u, T) {
+    const a = Math.min(.3, 70 / T), k = 2 * a * (1 - a);
+    return u < a ? u * u / k : u > 1 - a ? 1 - (1 - u) * (1 - u) / k : (u - a / 2) / (1 - a);
+  }
+
+   
+  let simNow = Date.now(), lastReal = performance.now(), speed = 1, offset = 0;    
+  const secOfDay = t => ((t / 1000 + 9 * 3600) % DAY + DAY) % DAY;   
+
+   
+  const htracks = HIST ? HIST.tracks.map(t => ({ ...decode(t.p), name: t.n, kind: t.k, b: t.b, e: t.e, ghost: false })) : [];
+  const CELL = 250, cellKey = (x, y) => Math.floor(x * CELL) * 100000 + Math.floor(y * CELL);
+  function index(list, rec) {
+    const m = new Map();
+    for (const tr of list) for (let i = 1; i < tr.n; i++) {
+      const dx = tr.X[i] - tr.X[i - 1], dy = tr.Y[i] - tr.Y[i - 1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) * KM / .2));
+      for (let j = 0; j <= n; j++) { const x = tr.X[i - 1] + dx * j / n, y = tr.Y[i - 1] + dy * j / n, k = cellKey(x, y); let a = m.get(k); if (!a) m.set(k, a = []); a.push(x, y, rec(tr)); }
+    }
+    return m;
+  }
+  function near(m, x, y, km, fn) {
+    const cx = Math.floor(x * CELL), cy = Math.floor(y * CELL), r2 = (km / KM) ** 2;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = m.get((cx + i) * 100000 + cy + j); if (a) for (let q = 0; q < a.length; q += 3) if ((a[q] - x) ** 2 + (a[q + 1] - y) ** 2 < r2) fn(a[q + 2]); }
+  }
+  const HIDX = index(htracks, tr => tr), CIDX = index(tracks, () => 1);
+  const cls = k => k === 'tram' || k === 'subway' ? k : 'rail';
+  function span(x, y, c) { let b = 9999, e = 0; near(HIDX, x, y, .35, tr => { if (cls(tr.kind) === c) { if (tr.b < b) b = tr.b; if (tr.e > e) e = tr.e; } }); return e ? { b, e } : null; }
+  const P0 = { x: 0, y: 0 };
+  for (const r of routes) {        
+    r.born = 1950; r.died = 9999;
+    if (!HIST) continue;
+    let b = 1950, e = 9999; const c = cls(r.kind);
+    for (let d = 0; d <= r.len; d += Math.max(.5, Math.min(2, r.len / 8))) { at(r, d, P0); const s = span(P0.x, P0.y, c); if (s) { if (s.b > b) b = s.b; if (s.e < e) e = s.e; } }
+    r.born = b; r.died = e;
+  }
+  for (const tr of htracks) {      
+    if (tr.e >= 2005) continue;
+    let hit = 0, n = 0;
+    for (let i = 0; i < tr.n; i += Math.max(1, tr.n >> 3)) { n++; let h = 0; near(CIDX, tr.X[i], tr.Y[i], .3, () => { h = 1; }); hit += h; }
+    tr.ghost = hit / n < .5;
+  }
+  const LABEL_SINCE = { '新函館北斗': 2016, '新千歳空港': 1992 };
+  for (const l of labels) { const s = HIST ? span(l.x, l.y, 'rail') : null; l.b = Math.max(s ? s.b : 1950, LABEL_SINCE[l.name] || 0); l.e = s ? s.e : 9999; }
+  if (HIST) for (const l of HIST.labels) labels.push({ name: l[0], x: l[1] * COS, y: l[2], ghost: true, hist: true, b: l[3], e: l[4] });
+
+  let mode = 'overlay', year = 2005, trains = [], follow = null;
+   
+  const routeOn = r => {
+    if (mode === 'year') {
+      if (year < r.born || year > r.died || (r.from && year < r.from)) return false;
+      if (r.era === 'now') return !(r.since && year < r.since);
+      if (r.show === 'era') return year <= (r.y1 || 2015);
+      return year <= (r.y1 || 9999);
+    }
+    return r.era === 'now' ? true : r.show === 'era' ? false : mode !== 'now';
+  };
+  function compute(s) {
+    const out = [];
+    for (const r of routes) {
+      if (!routeOn(r)) continue;
+      for (let dir = 0; dir < 2; dir++) {
+        const run = r.runs[dir];
+        for (let i = 0; i < run.deps.length; i++) {
+          let t = s - run.deps[i];
+          if (t < 0) t += DAY;
+          if (t > run.dur) continue;
+          const tl = run.tl; let k = 0;
+          while (k < tl.length - 1 && t >= tl[k + 1].arr) k++;
+          let d, stopped = t < tl[k].dep || k === tl.length - 1, v = 0;    
+          if (stopped) d = tl[k].d;
+          else {
+            const T = tl[k + 1].arr - tl[k].dep, u = (t - tl[k].dep) / T;
+            d = tl[k].d + (tl[k + 1].d - tl[k].d) * ease(u, T);
+            const u2 = Math.min(1, u + 1 / T);
+            v = (tl[k + 1].d - tl[k].d) * (ease(u2, T) - ease(u, T)) * 3600;
+          }
+          const dd = dir ? r.len - d : d, tr = { id: r.id + '/' + dir + '/' + i, r, dir, i, t, k, d: dd, stopped, v, x: 0, y: 0 };
+          at(r, dd, tr);
+          out.push(tr);
+        }
+      }
+    }
+    return out;
+  }
+
+   
+  const view = { cx: 142.75 * COS, cy: 43.5, z: 100 };
+  let W = 0, H = 0, dpr = 1, baseZ = 100;
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.clientWidth; H = cv.clientHeight;
+    document.documentElement.style.setProperty('--notice-h', $('notice').offsetHeight + 'px');
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const old = baseZ;
+    baseZ = Math.min(W / (6.9 * COS), (H - 40) / 4.5) * .96;
+    view.z = view.z === old || !old ? baseZ : view.z * baseZ / old;
+  }
+  function wide() { follow = null; target = { cx: 142.75 * COS, cy: 43.48, z: baseZ }; }
+  let target = null;
+  
+
+  let bake = null, bakeKey = '', bakeHalf = false;
+  function bakeRelief(land, day) {
+    const d = Math.round(day * 25) / 25, half = W <= 700 || (bakeHalf = bakeHalf || lite), key = land.map(v => v >> 1).join(',') + '/' + d + '/' + half;
+    if (bake && key === bakeKey) return bake;
+    const bw = half ? RELIEF.w >> 1 : RELIEF.w, bh = half ? RELIEF.h >> 1 : RELIEF.h;
+    if (!bake) bake = document.createElement('canvas');
+    if (bake.width !== bw || bake.height !== bh) { bake.width = bw; bake.height = bh; }
+    const g = bake.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    g.fillStyle = rgb(land); g.fillRect(0, 0, bw, bh);
+    if (RELIEF.lu && RELIEF.lu.complete && RELIEF.lu.naturalWidth) { g.globalAlpha = .05 + .85 * d * d; g.drawImage(RELIEF.lu, 0, 0, bw, bh); }    
+    g.globalCompositeOperation = 'soft-light'; g.globalAlpha = .7 + .3 * d; g.drawImage(RELIEF.im, 0, 0, bw, bh);
+    if (d > .3) { g.globalAlpha = Math.min(1, (d - .3) * 1.6); g.drawImage(RELIEF.im, 0, 0, bw, bh); }    
+    bakeKey = key; return bake;
+  }
+  const sx = x => (x - view.cx) * view.z + W / 2, sy = y => (view.cy - y) * view.z + H / 2;
+
+   
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  function sky(s) {
+    const h = s / 3600, up = x => Math.max(0, Math.min(1, x)), sm = x => x * x * (3 - 2 * x);
+    const day = sm(up((h - 5.4) / 1.5)) * (1 - sm(up((h - 15.5) / 1.6)));
+     
+    const tri = (n, tw, d) => day < .5 ? mix(n, tw, day * 2) : mix(tw, d, day * 2 - 2 * .5);
+    const light = day < .55;
+    return {
+      day, light,
+      sea: tri([9, 17, 27], [58, 70, 112], [196, 214, 220]),
+      land: tri([21, 33, 46], [96, 92, 128], [243, 239, 229]),
+      coast: tri([52, 74, 94], [128, 124, 160], [140, 164, 172]),
+      track: tri([96, 122, 145], [176, 172, 200], [98, 110, 118]),
+      ink: light ? [232, 236, 243] : [38, 50, 58],
+      ghost: light ? KIND.ghost.color : KIND.ghost.dayColor,
+    };
+  }
+
+   
+  const sprites = {}, daySprites = {};
+  for (const [k, K] of Object.entries(KIND)) {
+    for (const [set, col, stops] of [[sprites, K.color, [.95, .6, .14]], [daySprites, K.dayColor, [.5, .3, .1]]]) {
+      const R = 32, c = document.createElement('canvas'); c.width = c.height = R * 2;
+      const g = c.getContext('2d'), gr = g.createRadialGradient(R, R, 0, R, R, R);
+      gr.addColorStop(0, rgb(col, stops[0])); gr.addColorStop(.12, rgb(col, stops[1])); gr.addColorStop(.4, rgb(col, stops[2])); gr.addColorStop(1, rgb(col, 0));
+      g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2);
+      set[k] = c;
+    }
+  }
+
+  function strokeLine(g, from = 0, to = g.n - 1, c = cx2) {
+    c.moveTo(sx(g.X[from]), sy(g.Y[from]));
+    for (let i = from + 1; i <= to; i++) c.lineTo(sx(g.X[i]), sy(g.Y[i]));
+  }
+  const P = { x: 0, y: 0 };
+   
+  const NEW_TRACKS = new Set(['北海道新幹線', '都心線']);
+  const trackOn = t => t.gone ? mode !== 'now' : !(mode === 'year' && year < 2015 && NEW_TRACKS.has(t.name));
+  const kindOf = r => r.ghost && mode === 'year' ? (r.name.includes('急行') ? KIND.express : KIND.local) : r.K;
+  const labelOn = l => mode === 'year' ? (l.hist ? year >= l.b && year <= l.e : year >= l.b && year <= l.e) : l.ghost ? mode !== 'now' && (!l.hist || l.e < 2005) : true;
+  let isDay = null, lastSky = { day: 0 }, win = 0, winAuto = false;
+  const wcv = $('win'), wctx = wcv.getContext('2d');
+
+  let scr = null, scrKey = '', scrCx = 0, scrCy = 0, lastZ = 0;
+  function landLayer(c, k, day, M) {
+    c.fillStyle = rgb(k.sea); c.fillRect(-M, -M, W + 2 * M, H + 2 * M);
+    c.beginPath();
+    for (const r of coast) { strokeLine(r, 0, r.n - 1, c); c.closePath(); }
+    c.fillStyle = rgb(k.land); c.fill();
+    if (RELIEF && RELIEF.im.complete && RELIEF.im.naturalWidth) {
+      const bk = bakeRelief(k.land, day);
+      c.save(); c.clip();
+      const x0 = sx(RELIEF.lon0 * COS), y0 = sy(RELIEF.lat1), rw = sx(RELIEF.lon1 * COS) - x0, rh = sy(RELIEF.lat0) - y0;
+      c.drawImage(bk, x0, y0, rw, rh);
+      c.restore();
+    }
+    c.lineWidth = 1; c.strokeStyle = rgb(k.coast, .75); c.stroke();
+  }
+  let glowUntil = 0;
+  function draw(s) {
+    const c = cx2, k = sky(s), zr = view.z / baseZ, day = k.day, era = mode === 'year';
+    lastSky = k;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const root = document.documentElement;
+    root.style.setProperty('--sea', rgb(k.sea));
+    if (isDay !== !k.light) { isDay = !k.light; root.classList.toggle('day', isDay); }
+     
+     
+    const ckey = view.z + '|' + cv.width + '|' + cv.height + '|' + k.sea.map(v => v >> 1) + '|' + k.land.map(v => v >> 1) + '|' + k.coast.map(v => v >> 1) + '|' + Math.round(day * 25);
+    const zsame = view.z === lastZ; lastZ = view.z;
+    if (RELIEF && zsame) {
+      const M = 48; let dx = (scrCx - view.cx) * view.z, dy = (view.cy - scrCy) * view.z;
+      if (scrKey !== ckey || Math.abs(dx) > M || Math.abs(dy) > M) {
+        if (!scr) scr = document.createElement('canvas');
+        const sw = Math.round((W + 2 * M) * dpr), sh = Math.round((H + 2 * M) * dpr);
+        if (scr.width !== sw || scr.height !== sh) { scr.width = sw; scr.height = sh; }
+        const g = scr.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, M * dpr, M * dpr); landLayer(g, k, day, M);
+        scrKey = ckey; scrCx = view.cx; scrCy = view.cy; dx = dy = 0;
+      }
+      c.drawImage(scr, Math.round((dx - M) * dpr) / dpr, Math.round((dy - M) * dpr) / dpr, scr.width / dpr, scr.height / dpr);    
+    } else landLayer(c, k, day, 0);
+     
+    const city = Math.max(0, Math.min(1, (zr - 2.2) / 2.5));
+    c.lineJoin = c.lineCap = 'round';
+    const railW = Math.min(2.2, 1 + zr * .12);
+    if (era && HIST) {    
+      c.beginPath(); for (const t of htracks) if (t.kind === 'rail' && year >= t.b && year <= t.e) strokeLine(t);
+      c.lineWidth = railW; c.strokeStyle = rgb(k.track, .62 + .2 * day); c.stroke();
+      if (city > 0) for (const kind of ['subway', 'tram']) {
+        c.beginPath(); for (const t of htracks) if (t.kind === kind && year >= t.b && year <= t.e) strokeLine(t);
+        c.lineWidth = 1.2; c.strokeStyle = rgb(mix(KIND[kind].color, KIND[kind].dayColor, day), (.4 + .3 * day) * city); c.stroke();
+      }
+    } else {
+      const strong = KATA && KATA !== 'ima';    
+      if (mode === 'overlay') {
+        c.beginPath(); for (const t of tracks) if (t.gone) strokeLine(t);
+        for (const t of htracks) if (t.ghost && (t.kind === 'rail' || city > .5)) strokeLine(t);
+        c.setLineDash(strong ? [3, 4] : [2, 5]); c.lineWidth = strong ? 2 : 1.4; c.strokeStyle = rgb(k.ghost, strong ? .8 + .15 * day : .55 + .25 * day); c.stroke(); c.setLineDash([]);
+      }
+      if (glowUntil > performance.now() && !era) {    
+        const left = glowUntil - performance.now(), a = Math.min(1, left / 1200) * (calm ? .8 : .65 + .35 * Math.sin(performance.now() / 420));
+        c.beginPath(); for (const t of tracks) if (t.gone && t.kind === 'rail') strokeLine(t);
+        c.lineWidth = railW + 10; c.strokeStyle = rgb(k.ghost, .3 * a); c.stroke(); c.lineWidth = railW + 2; c.strokeStyle = rgb(k.ghost, .95 * a); c.stroke();
+      }
+      if (!strong) {
+        c.beginPath(); for (const t of tracks) if (t.kind === 'rail' && trackOn(t) && !(t.gone && !era)) strokeLine(t);
+        c.lineWidth = railW; c.strokeStyle = rgb(k.track, .62 + .2 * day); c.stroke();
+      } else {
+        const on = t => t.kind === 'rail' && trackOn(t) && !t.gone;
+        c.beginPath(); for (const t of tracks) if (on(t) && !TRACK_COMPANY[t.name]) strokeLine(t);
+        c.lineWidth = railW + .3; c.strokeStyle = rgb(mix(JR_LINE[0], JR_LINE[1], day), .78 + .15 * day); c.stroke();    
+        for (const [ck, cc] of Object.entries(COMPANY)) { let any = false; c.beginPath(); for (const t of tracks) if (on(t) && TRACK_COMPANY[t.name] === ck) { strokeLine(t); any = true; } if (any) { c.lineWidth = railW + .4; c.strokeStyle = rgb(mix(cc[0], cc[1], day), .75 + .2 * day); c.stroke(); } }
+      }
+      if (strong && era && !HIST) {    
+        c.beginPath(); for (const t of tracks) if (t.gone && t.kind === 'rail') strokeLine(t);
+        c.lineWidth = railW + 7; c.strokeStyle = rgb(k.ghost, .22); c.stroke();
+        c.lineWidth = railW + 1.6; c.strokeStyle = rgb(k.ghost, .95); c.stroke();
+      }
+      if (!era || year >= 2016) {
+        c.beginPath(); for (const t of tracks) if (t.kind === 'shinkansen') strokeLine(t);
+        c.lineWidth = 1.6; c.strokeStyle = rgb(mix(KIND.shinkansen.color, KIND.shinkansen.dayColor, day), .4 + .3 * day); c.stroke();
+      }
+      if (city > 0) {
+        for (const kind of ['subway', 'tram']) {
+          c.beginPath(); for (const t of tracks) if (t.kind === kind && trackOn(t) && !TRACK_COMPANY[t.name]) strokeLine(t);
+          c.lineWidth = 1.2; c.strokeStyle = rgb(mix(KIND[kind].color, KIND[kind].dayColor, day), (.4 + .3 * day) * city); c.stroke();
+          for (const [ck, cc] of Object.entries(COMPANY)) { let any = false; c.beginPath(); for (const t of tracks) if (t.kind === kind && trackOn(t) && TRACK_COMPANY[t.name] === ck) { strokeLine(t); any = true; } if (any) { c.lineWidth = 1.6; c.strokeStyle = rgb(mix(cc[0], cc[1], day), (.55 + .3 * day) * city); c.stroke(); } }
+        }
+      }
+    }
+    const ff = FONT();
+     
+    if (follow) {
+      const r = follow.r, K = kindOf(r), col = mix(K.color, K.dayColor, day);
+      c.beginPath(); strokeLine(r.g); c.lineWidth = 3; c.strokeStyle = rgb(col, .22 + .1 * day); c.stroke();
+      const names = zr > 3.2, used = [];
+      c.font = '500 11.5px ' + ff; c.textBaseline = 'middle'; c.textAlign = 'left';
+      for (const st of r.stops) {
+        at(r, st.d, P); const x = sx(P.x), y = sy(P.y);
+        if (x < -40 || x > W + 40 || y < -20 || y > H + 20) continue;
+        c.beginPath(); c.arc(x, y, 2.6, 0, 6.3); c.fillStyle = rgb(k.land); c.fill();
+        c.lineWidth = 1.2; c.strokeStyle = rgb(col, .85); c.stroke();
+        if (names && !used.some(u => Math.abs(u[0] - x) < 12 * st.name.length + 10 && Math.abs(u[1] - y) < 15)) {
+          used.push([x, y]); c.fillStyle = rgb(k.ink, .85); c.fillText(st.name, x + 7, y - 9);
+        }
+      }
+    }
+     
+    const gs = Math.max(.5, Math.min(1.15, Math.sqrt(view.z / 190)));
+    const tailKm = 16 * gs / view.z * KM, night = 1 - day;
+    for (const t of trains) {
+      const K = kindOf(t.r), a0 = K.city ? Math.max(.12, city) : 1;
+      const x = sx(t.x), y = sy(t.y);
+      if (x < -30 || x > W + 30 || y < -30 || y > H + 30) continue;
+      const sel = follow && follow.id === t.id, gh = t.r.ghost && !era;
+      const breathe = gh ? .7 + .3 * Math.sin(performance.now() / 900 + t.i) : 1;
+      const a = a0 * breathe * (t.stopped ? .8 : 1), col = mix(K.color, K.dayColor, day);
+      const kindKey = gh ? 'ghost' : (t.r.ghost ? 'local' : t.r.kind);
+      if (!t.stopped) {   
+        const sign = t.dir ? 1 : -1;
+        c.beginPath(); c.moveTo(x, y);
+        for (let j = 1; j <= 4; j++) { at(t.r, t.d + sign * tailKm * j / 4, P); c.lineTo(sx(P.x), sy(P.y)); }
+        c.lineWidth = K.r * 1.1; c.strokeStyle = rgb(col, (.28 + .3 * day) * a); c.stroke();
+      }
+      if (sel && !t.stopped) {   
+        const back = t.dir ? 1 : -1, pxKm = KM / view.z, len = Math.max(60 * pxKm, t.v * 4 / 60);
+        for (let j = 0; j < 12; j++) {
+          at(t.r, t.d + back * len * j / 12, P); const x0 = sx(P.x), y0 = sy(P.y); at(t.r, t.d + back * len * (j + 1) / 12, P);
+          c.beginPath(); c.moveTo(x0, y0); c.lineTo(sx(P.x), sy(P.y)); c.lineWidth = K.r * 1.5; c.lineCap = 'round'; c.strokeStyle = rgb(col, (.75 + .2 * day) * (1 - j / 12)); c.stroke();
+        }
+        const gap = 13 * pxKm, ph = calm ? .5 : (performance.now() / 700) % 1;
+        for (let j = 0; j < 7; j++) {
+          const dd = (j + ph) * gap; at(t.r, t.d - back * dd, P);
+          c.beginPath(); c.arc(sx(P.x), sy(P.y), 1.5, 0, 6.3); c.fillStyle = rgb(col, (.85 + .1 * day) * (1 - (j + ph) / 7.2)); c.fill();
+        }
+      }
+      const R = gs * K.r * (sel ? 9 : 5.2) * (K.city ? Math.max(.6, city) : 1);
+      if (night > .02) {
+        c.globalCompositeOperation = 'lighter'; c.globalAlpha = a * night;
+        c.drawImage(sprites[kindKey], x - R, y - R, R * 2, R * 2);
+        c.globalCompositeOperation = 'source-over';
+      }
+      if (day > .02) { c.globalAlpha = a * day; c.drawImage(daySprites[kindKey], x - R * .8, y - R * .8, R * 1.6, R * 1.6); }
+      c.globalAlpha = 1;
+      const rr = K.r * (K.city ? .7 : .8) * (1 + .45 * day);
+      c.beginPath(); c.arc(x, y, rr, 0, 6.3); c.fillStyle = rgb(col, (.9 + .1 * day) * a); c.fill();
+      if (day > .3) { c.lineWidth = .8; c.strokeStyle = `rgba(255,255,255,${.8 * day * a})`; c.stroke(); }
+    }
+     
+    c.textBaseline = 'middle'; c.textAlign = 'left';
+    const usedL = [];
+    for (const l of labels) {
+      if (!labelOn(l) || (l.hist && zr < 1.7)) continue;
+      const gh = l.ghost && !era;
+      const x = sx(l.x), y = sy(l.y);
+      if (x < -60 || x > W + 10 || y < -10 || y > H + 10) continue;
+      if (usedL.some(u => Math.abs(u[0] - x) < 13 * l.name.length + 8 && Math.abs(u[1] - y) < 16)) continue;
+      usedL.push([x, y]);
+      c.beginPath(); c.arc(x, y, 1.8, 0, 6.3);
+      c.fillStyle = gh ? rgb(k.ghost, .8) : rgb(k.ink, .75); c.fill();
+      c.font = (gh ? '400 11px ' : '500 12px ') + ff;
+      c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = rgb(k.land, .7 * Math.max(day, .8)); c.strokeText(l.name, x + 6, y + (gh ? 10 : -9));    
+      c.fillStyle = gh ? rgb(k.ghost, .85) : rgb(k.ink, .82);
+      c.fillText(l.name, x + 6, y + (gh ? 10 : -9));
+    }
+    if (follow) {
+      const x = sx(follow.x), y = sy(follow.y), ph = (performance.now() / 1600) % 1, K = kindOf(follow.r);
+      c.beginPath(); c.arc(x, y, 9 + ph * 16, 0, 6.3); c.lineWidth = 1.2; c.strokeStyle = rgb(mix(K.color, K.dayColor, day), (.55 + .3 * day) * (1 - ph)); c.stroke();
+    }
+  }
+
+   
+  const pad = n => String(n).padStart(2, '0');
+   
+  function cssRgb(v) { const n = (v.match(/-?[\d.]+/g) || [0, 0, 0]).map(Number), k = /^color\(/.test(v) ? 255 : 1; return [n[0] * k, n[1] * k, n[2] * k]; }
+   
+   
+  const LAND_GROUPS = [['森', 'w'], ['畑や牧草地', 'f'], ['田', 'p'], ['まち', 'br'], ['野はら', 'goG'], ['川や湖', 'ls']];
+  function sumText(S, r) {
+    if (r.kind === 'subway') return '';
+    const out = window.rail.landWords(S.land, 4);
+    if (S.seaKm >= 1) out.push(`海ぞい ${Math.round(S.seaKm)} km`);
+    return out.length ? '沿線 ' + out.join('、') : '';
+  }
+   
+  const focus = { x: 0, y: 0 };
+  function focusNow() {
+    const P = $('follow').getBoundingClientRect(), C = $('clock').getBoundingClientRect(), bottom = H - $('notice').offsetHeight;
+    const cands = [[P.right + 8, 0, W, bottom], [C.right + 8, 0, W, P.top - 8], [0, C.bottom + 8, W, P.top - 8]];
+    let best = null, area = 0;
+    for (const q of cands) { const a = Math.max(0, q[2] - q[0]) * Math.max(0, q[3] - q[1]) * (q[2] - q[0] > 120 && q[3] - q[1] > 56 ? 1 : 0); if (a > area) { area = a; best = q; } }
+    if (best) { focus.x = (best[0] + best[2]) / 2 - W / 2; focus.y = (best[1] + best[3]) / 2 - H / 2; } else focus.x = focus.y = 0;
+  }
+  const clock = s => { s = ((s % DAY) + DAY) % DAY; return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60); };
+  
+
+  const DOUBLE = new Set('小樽 南小樽 小樽築港 朝里 銭函 ほしみ 星置 稲穂 手稲 稲積公園 発寒 発寒中央 琴似 桑園 札幌 苗穂 白石 厚別 森林公園 大麻 野幌 高砂 江別 豊幌 幌向 上幌向 岩見沢 峰延 光珠内 美唄 茶志内 奈井江 豊沼 砂川 滝川 江部乙 妹背牛 深川 納内 近文 旭川 平和 新札幌 上野幌 北広島 島松 恵み野 恵庭 サッポロビール庭園 長都 千歳 南千歳 美々 植苗 沼ノ端 苫小牧 八軒 新川 新琴似 太平 百合が原 篠路 拓北 あいの里教育大'.split(' '));
+  const onDouble = t => { const tl = t.r.runs[t.dir].tl, a = tl[t.k], b = tl[t.k + 1]; return !!(a && b && DOUBLE.has(a.name) && DOUBLE.has(b.name)) && t.r.kind !== 'subway'; };
+  function passingTrains(f, heading) {
+    if (!onDouble(f)) return null; const h = heading * Math.PI / 180, sn = Math.sin(h), cs = Math.cos(h), out = [];
+    for (const q of trains) {
+      if (q.id === f.id || q.stopped || q.r.ghost !== f.r.ghost) continue; const dx = (q.x - f.x) * 111.32, dy = (q.y - f.y) * 111.32; if (Math.abs(dx) > .6 || Math.abs(dy) > .6 || !onDouble(q)) continue;
+      const A = { x: 0, y: 0 }, B = { x: 0, y: 0 }; at(q.r, Math.max(0, q.d - .25), A); at(q.r, Math.min(q.r.len, q.d + .25), B); const sg = q.dir ? -1 : 1, hx = (B.x - A.x) * sg, hy = (B.y - A.y) * sg, n = Math.hypot(hx, hy) || 1; if ((hx * sn + hy * cs) / n > -.8) continue;
+      if (Math.abs(dx * cs - dy * sn) > .12) continue; const cars = q.r.kind === 'express' ? 5 : q.r.kind === 'rapid' ? 6 : 3; out.push({ s: (dx * sn + dy * cs) * 1000, len: cars * 20, kind: q.r.kind, seed: q.id.length * 7 + (q.id.charCodeAt(q.id.length - 1) || 0) });
+    }
+    return out;
+  }
+   
+  const spd = { id: null, v: 0, t: 0 };
+  function calmSpeed(t, now) {
+    const v = Math.round(t.v / 10) * 10; if (spd.id !== t.id || now - spd.t > 8000) { if (spd.id !== t.id || Math.abs(v - spd.v) >= 10) { spd.v = v; spd.t = now; } spd.id = t.id; }
+    return spd.v >= 30 ? ` ・ およそ時速 ${spd.v} km` : '';
+  }
+   
+  function setCalm(el, txt) {
+    if (el._next === txt) return; const first = !el._next || el._next.endsWith('・ '); el._next = txt; clearTimeout(el._tm);
+    if (first || document.hidden) { el.textContent = txt; el.style.opacity = 1; return; }
+    el.style.opacity = 0; el._tm = setTimeout(() => { el.textContent = el._next; el.style.opacity = 1; }, 450);
+  }
+  let lastHud = 0;
+  function hud(s) {
+    const d = new Date(simNow + 9 * 3600e3);
+    $('time').textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
+    const nowReal = performance.now();
+    if (nowReal - lastHud < 400) return; lastHud = nowReal;
+    const era = mode === 'year';
+    $('date').textContent = era ? `${year}年ごろの、ある日 日本時間` : `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月${d.getUTCDate()}日(${'日月火水木金土'[d.getUTCDay()]}) 日本時間`;
+    const g = era ? 0 : trains.filter(t => t.r.ghost).length, n = trains.length - g;
+    $('count').innerHTML = n + g === 0 ? '列車はみな眠っています' :
+      (era ? `${year}年ごろなら <b>${n}</b> 本が走っています` : `いま <b>${n}</b> 本が走っています`) + (g ? `<span class="g"> + ありし日の列車 ${g} 本</span>` : '');
+    const f = $('follow');
+    if (!follow) { f.hidden = true; focus.x = focus.y = 0; return; }
+    const t = follow, r = t.r, tl = r.runs[t.dir].tl, dep = s - t.t;
+    f.hidden = false; f.classList.toggle('is-ghost', r.ghost && !era);
+    $('fKind').textContent = era ? kindOf(r).label + `(${year}年ごろ)` : r.ghost ? 'ありし日の列車' + (r.y1 ? `(${r.y1}年ごろまで)` : '(2005年ごろ)') : r.K.label;
+    $('fName').textContent = r.name;
+    $('fDir').textContent = `${tl[0].name} → ${tl[tl.length - 1].name}(${clock(dep + 60)} 発 → ${clock(dep + tl[tl.length - 1].arr)} 着ごろ)`;
+    const nx = tl[t.k + 1];
+    if (t.stopped) {
+      $('fNow').textContent = nx ? `${tl[t.k].name} に停車中` : `終点 ${tl[t.k].name} に着きました`;
+      $('fNext').textContent = nx ? `${clock(dep + tl[t.k].dep)} ごろ発車 ・ 次は ${nx.name}` : '';
+    } else {
+      $('fNow').textContent = `${tl[t.k].name} を出て ${nx.name} へ`;
+      $('fNext').textContent = `${nx.name} に ${clock(dep + nx.arr)} ごろ${calmSpeed(t, nowReal)}`;
+    }
+    const bar = $('bar'); let h = '';
+    for (const st of r.stops) h += `<i style="left:${(t.dir ? 1 - st.d / r.len : st.d / r.len) * 100}%"></i>`;
+    h += `<b style="left:${(t.dir ? 1 - t.d / r.len : t.d / r.len) * 100}%"></b>`;
+    bar.innerHTML = h;
+    if (window.RailScenery) {
+      setCalm($('fScene'), `進む向きの${win ? '右' : '左'}の窓 ・ ${RailScenery.calmWords(t, win, speed)}`);
+      const rc = $('rib'), rw = rc.clientWidth, rh = rc.clientHeight;
+      if (rw && rh) {
+        if (rc.width !== Math.round(rw * dpr) || rc.height !== Math.round(rh * dpr)) { rc.width = Math.round(rw * dpr); rc.height = Math.round(rh * dpr); }
+        const g = rc.getContext('2d'), cs = getComputedStyle(f); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const S = RailScenery.profile(g, rw, rh, t, { win, month: new Date(simNow + 9 * 3600e3).getUTCMonth() + 1, ink: cssRgb(cs.color), paper: cssRgb(cs.backgroundColor), at: t.dir ? 1 - t.d / r.len : t.d / r.len, font: cs.fontFamily });
+        $('fSum').textContent = S ? sumText(S, r) : '';
+      }
+    }
+    focusNow();
+    $('fFrom').textContent = tl[0].name; $('fTo').textContent = tl[tl.length - 1].name;
+     
+    const eb = $('ekiBtn'), en = t.stopped ? tl[t.k].name : nx && nx.name;
+    if (eb) { eb.hidden = !(en && window.railBoard); if (en && eb.dataset.n !== en) { eb.dataset.n = en; eb.dataset.g = r.ghost && !era ? '1' : ''; eb.textContent = `${en}駅の画面`; } }
+  }
+
+   
+   
+  const signCache = new Map();
+  function signStop(e, tl, d, ghost) {
+    const k = tl.indexOf(e), key = e.name + '|' + (tl[k - 1] || {}).name + '|' + (tl[k + 1] || {}).name + '|' + ghost;
+    let s = signCache.get(key);
+    if (!s) {
+      const S = window.railSign || (n => ({ kana: '', roma: '' })), me = S(e.name);
+      let pn = tl[k - 1] && tl[k - 1].name, nn = tl[k + 1] && tl[k + 1].name;
+      if (!pn || !nn) { const nb = window.rail.neighbors(e.name, ghost); if (nb) { const o = [nb.prev, nb.next].filter(x => x && x !== pn && x !== nn); if (!pn) pn = o.shift() || ''; if (!nn) nn = o.shift() || ''; } }    
+      s = { name: e.name, kana: me.kana, roma: me.roma, ghost, prev: pn ? { name: pn, ...S(pn) } : null, next: nn ? { name: nn, ...S(nn) } : null };
+      if (signCache.size > 400) signCache.clear(); signCache.set(key, s);
+    }
+    return { ...s, d };
+  }
+
+   
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+   
+  const errors = []; let sceneryOff = false, ema = 16, lite = false, fine = false;    
+  const SCENE_Q = [1, .8, .64, .5]; let sceneQ = 1, sceneMs = 6, sceneQAt = 0;    
+  function fail(where, e) { errors.push({ where, msg: String(e && e.message || e), at: Date.now() }); if (errors.length > 50) errors.shift(); if (errors.length < 4) console.error('[rail]', where, e); return errors.filter(x => x.where === where).length; }
+  const listeners = []; function emit(what) { for (const f of listeners) try { f(what); } catch (e) { fail('listener', e); } }
+   
+   
+  function frame() { try { frameBody(); } catch (e) { fail('frame', e); } requestAnimationFrame(frame); }
+  function frameBody() {
+    const real = performance.now(), dt = Math.min(200, real - lastReal); lastReal = real;
+    ema = fine ? 16 : ema + (dt - ema) * .05; if (ema > 40) lite = true; else if (ema < 24) lite = false;    
+    if (speed === 1) simNow = Date.now() + offset; else { simNow += dt * speed; offset = simNow - Date.now(); }
+    const s = secOfDay(simNow);
+    trains = compute(s);
+    if (follow) {
+      const f = trains.find(t => t.id === follow.id);
+      if (f) { follow = f; const z = Math.max(view.z, baseZ * (f.r.K.city ? 14 : 5)); target = { cx: f.x - focus.x / z, cy: f.y + focus.y / z, z }; }
+      else { follow = null; }
+    }
+    if (target) {
+      const e = calm ? 1 : 1 - Math.pow(.0015, dt / 1000);
+      view.cx += (target.cx - view.cx) * e; view.cy += (target.cy - view.cy) * e;
+      view.z *= Math.pow(target.z / view.z, e); if (Math.abs(target.z / view.z - 1) < .002) view.z = target.z;    
+      if (!follow && Math.abs(target.z / view.z - 1) < .002) target = null;
+    }
+    try { draw(s); hud(s); } catch (e) { fail('draw', e); }
+    if (!sceneryOff) try {
+    if (follow && window.RailScenery && !$('follow').hidden) {
+        const w = wcv.clientWidth, h = wcv.clientHeight;
+         
+         
+        const wd = (w > 700 ? Math.min(dpr, 1.25) : dpr) * sceneQ;
+        if (wcv.width !== Math.round(w * wd) || wcv.height !== Math.round(h * wd)) { wcv.width = Math.round(w * wd); wcv.height = Math.round(h * wd); }
+        wctx.setTransform(wd, 0, 0, wd, 0, 0);
+        if (winAuto) { const b = RailScenery.bestWindow(follow); if (b != null) { win = b; winAuto = false; lastHud = 0; } }
+        const f = follow, r = f.r, tl = r.runs[f.dir].tl, A = { x: 0, y: 0 }, B = { x: 0, y: 0 };
+        at(r, f.d - .25, A); at(r, f.d + .25, B);    
+        let heading = Math.atan2(B.x - A.x, B.y - A.y) * 180 / Math.PI; if (f.dir) heading += 180;
+        const near = f.stopped ? tl[f.k] : (tl[f.k + 1] && Math.abs(tl[f.k + 1].d - (f.dir ? r.len - f.d : f.d)) < .12 ? tl[f.k + 1] : Math.abs(tl[f.k].d - (f.dir ? r.len - f.d : f.d)) < .12 ? tl[f.k] : null);
+        const passing = win === 1 && speed <= 5 && !f.stopped ? passingTrains(f, heading) : null, tScene = performance.now();
+        RailScenery.draw(wctx, w, h, f, {
+          names: speed <= 5, passing, lite, day: lastSky.day, month: new Date(simNow + 9 * 3600e3).getUTCMonth() + 1, win, now: simNow, heading, lat: f.y, lon: f.x / COS,
+          stop: near ? signStop(near, tl, f.dir ? r.len - near.d : near.d, r.ghost && mode !== 'year') : null,
+        });
+         
+        sceneMs += (performance.now() - tScene - sceneMs) * .08;
+        if (real - sceneQAt > 1500) {
+          const i = SCENE_Q.indexOf(sceneQ);
+          if (sceneMs > 11 && i < SCENE_Q.length - 1) { sceneQ = SCENE_Q[i + 1]; sceneQAt = real; sceneMs = 8; }
+          else if (sceneMs < 5 && i > 0) { sceneQ = SCENE_Q[i - 1]; sceneQAt = real; sceneMs = 8; }
+        }
+      }
+    } catch (e) { if (fail('scenery', e) > 20) sceneryOff = true; }
+  }
+
+   
+  const pts = new Map(); let moved = 0, pinch = 0;
+  function zoomAt(px, py, f) {
+    const z = Math.max(baseZ * .7, Math.min(baseZ * 80, view.z * f));
+    const wx = (px - W / 2) / view.z + view.cx, wy = view.cy - (py - H / 2) / view.z;
+    view.z = z; view.cx = wx - (px - W / 2) / z; view.cy = wy + (py - H / 2) / z;
+    if (target) target.z = z;
+  }
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); moved = 0; cv.classList.add('drag'); });
+  cv.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    const dx = e.offsetX - p.x, dy = e.offsetY - p.y;
+    if (pts.size === 1) {
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (moved > 6) { view.cx -= dx / view.z; view.cy += dy / view.z; if (!follow) target = null; else if (moved > 40) { follow = null; target = null; } }
+    }
+    p.x = e.offsetX; p.y = e.offsetY;
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch);
+      pinch = d; moved = 99;
+    }
+  });
+  const up = e => {
+    pts.delete(e.pointerId); pinch = 0; cv.classList.remove('drag');
+    if (moved <= 6 && e.type === 'pointerup') pick(e.offsetX, e.offsetY);
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  $('zoomIn').onclick = () => zoomTo(1.8); $('zoomOut').onclick = () => zoomTo(1 / 1.8); $('zoomAll').onclick = wide;
+  function zoomTo(f) {    
+    const z = Math.max(baseZ * .7, Math.min(baseZ * 80, (target ? target.z : view.z) * f));
+    if (follow) { view.z = z; return; }
+    target = { cx: target ? target.cx : view.cx, cy: target ? target.cy : view.cy, z };
+  }
+   
+  setInterval(() => { const n = view.z > baseZ * 1.35 || !!follow; document.documentElement.classList.toggle('near', n); $('zoomAll').hidden = !n; }, 300);
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * .0015)); }, { passive: false });
+  function pick(px, py) {
+    let best = 24, hit = null;
+    const cityOk = view.z / baseZ > 2.2;
+    for (const t of trains) {
+      if (t.r.K.city && !cityOk) continue;
+      const d = Math.hypot(sx(t.x) - px, sy(t.y) - py);
+      if (d < best) { best = d; hit = t; }
+    }
+    if (hit) startFollow(hit);
+  }
+  function startFollow(t) { setTimeout(() => emit('follow'), 0); follow = t; $('hint').style.opacity = 0; lastHud = 0; win = 0; winAuto = !!window.RailScenery; }
+  function setSpeed(v) { speed = v; emit('speed'); for (const [id, x] of [['sp1', 1], ['sp60', 60], ['sp600', 600]]) $(id).setAttribute('aria-pressed', String(x === v)); }
+  $('sp1').onclick = () => setSpeed(1); $('sp60').onclick = () => setSpeed(60); $('sp600').onclick = () => setSpeed(600);
+  $('nowBtn').onclick = () => { simNow = Date.now(); offset = 0; setSpeed(1); emit('time'); };
+  function setMode(m) {
+    if (m === 'y2005') { m = 'year'; year = 2005; }
+    mode = m; lastHud = 0;
+    for (const x of ['overlay', 'now', 'year']) $('m-' + x).setAttribute('aria-pressed', String(x === m));
+    $('yearRow').hidden = m !== 'year' || !HIST; $('year').value = year; $('yearOut').textContent = year + '年ごろ';
+    if (follow && !routeOn(follow.r)) { follow = null; target = null; }
+    updateKm(); emit('mode');
+  }
+  function setYear(y) { year = Math.max(1950, Math.min(2026, y | 0)); setMode('year'); }
+  for (const x of ['overlay', 'now', 'year']) $('m-' + x).onclick = () => setMode(x);
+   
+  if (!HIST) { $('m-year').textContent = '2005年ごろ'; $('m-year').onclick = () => setMode('y2005'); }
+  $('year').oninput = e => { stopPlay(); setYear(+e.target.value); };
+   
+  const trackLen = tr => { let s = 0; for (let i = 1; i < tr.n; i++) s += Math.hypot(tr.X[i] - tr.X[i - 1], tr.Y[i] - tr.Y[i - 1]); return s * KM; };
+  for (const tr of htracks) tr.km = trackLen(tr);
+  const trackKmAt = y => HIST ? Math.round(htracks.reduce((s, tr) => s + (tr.kind === 'rail' && y >= tr.b && y <= tr.e ? tr.km : 0), 0)) : null;
+  function updateKm() { const k = mode === 'year' ? trackKmAt(year) : null; $('yearKm').textContent = k == null ? '' : `線路 ${k.toLocaleString('ja-JP')} km`; }
+  let playTimer = null;
+  function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; $('yearPlay').textContent = '▶ 再生'; $('yearPlay').setAttribute('aria-pressed', 'false'); emit('play'); } }
+  function playYears(from, to, msPerYear) {
+    stopPlay(); setYear(from == null ? (year >= 2026 ? 1950 : year) : from); const end = to || 2026;
+    $('yearPlay').textContent = '■ 止める'; $('yearPlay').setAttribute('aria-pressed', 'true');
+    playTimer = setInterval(() => { if (year >= end) { stopPlay(); return; } setYear(year + 1); }, msPerYear || 420);
+    emit('play');
+  }
+  $('yearPlay').onclick = () => playTimer ? stopPlay() : playYears();
+  $('pickBtn').onclick = () => {
+    const c = trains.filter(t => !t.r.K.city && !t.stopped); if (!c.length) return;
+    startFollow(c[Math.floor(Math.random() * c.length)]);
+  };
+  $('sideBtn').onclick = () => { win = 1 - win; winAuto = false; lastHud = 0; };
+  $('bigBtn').onclick = () => setBig(!$('follow').classList.contains('big'));
+  $('wideBtn').onclick = wide; $('unfollowBtn').onclick = unfollow;
+  if ($('ekiBtn')) $('ekiBtn').onclick = () => { const n = $('ekiBtn').dataset.n, g = !!$('ekiBtn').dataset.g; if (!n || !window.railBoard) return; unfollow(); window.railBoard.open(n, { ghost: g, fly: true }); };
+   
+  function unfollow() { follow = null; target = null; emit('follow'); }
+  function setBig(b) { setTimeout(() => emit('big'), 0); $('follow').classList.toggle('big', !!b); $('bigBtn').textContent = b ? '車窓を小さく' : '車窓を大きく'; }
+   
+  $('menuBtn').onclick = e => { if (wideScreen()) { unfold(); return; } const o = $('controls').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(o)); e.currentTarget.setAttribute('aria-pressed', String(o)); };
+  cv.addEventListener('pointerdown', () => { if ($('controls').classList.contains('open')) { $('controls').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').setAttribute('aria-pressed', 'false'); } });
+   
+  let lastTouch = performance.now();
+  const wideScreen = () => innerWidth > 640 && innerHeight > 520;    
+  function unfold() { lastTouch = performance.now(); $('controls').classList.remove('folded'); }
+  addEventListener('pointermove', unfold, { passive: true });
+  addEventListener('pointerdown', unfold, { passive: true });
+  addEventListener('keydown', unfold);
+  $('controls').addEventListener('focusin', unfold);
+  setInterval(() => {
+    if (!wideScreen()) { $('controls').classList.remove('folded'); return; }
+    const c = $('controls'), busy = c.matches(':hover') || c.contains(document.activeElement) || !$('about').hidden;
+    const touring = !!(window.railTour && railTour.running);
+     
+    if (!busy && (touring ? performance.now() - lastTouch > 1500 : performance.now() - lastTouch > (follow ? 3000 : 10000))) c.classList.add('folded');
+  }, 500);
+  $('aboutBtn').onclick = () => { $('about').hidden = false; $('aboutClose').focus(); };
+  $('aboutClose').onclick = () => { $('about').hidden = true; };
+  $('about').addEventListener('click', e => { if (e.target.id === 'about') $('about').hidden = true; });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { $('about').hidden = true; unfollow(); } });
+  setTimeout(() => { $('hint').style.opacity = 0; }, 9000);
+
+   
+   
+  const unproj = (x, y) => [x / COS, y];
+  const stationList = (() => {    
+    const m = new Map(), P = { x: 0, y: 0 };
+    for (const r of routes) for (const st of r.stops) {
+      const key = st.name + '|' + (r.ghost ? 'g' : 'n');
+      let e = m.get(key); if (!e) { at(r, st.d, P); const [lon, lat] = unproj(P.x, P.y); m.set(key, e = { name: st.name, lon, lat, ghost: r.ghost, routes: [] }); }
+      if (e.routes.length < 12) e.routes.push(r.id);
+    }
+    return [...m.values()];
+  })();
+  window.rail = {
+    setTime(hhmm, date) { const d = date ? new Date(date + 'T00:00:00+09:00') : new Date(Date.now() + 9 * 3600e3); const base = date ? d.getTime() : Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 9 * 3600e3; simNow = base + hm(hhmm) * 1000; offset = simNow - Date.now(); emit('time'); },
+    now() { simNow = Date.now(); offset = 0; setSpeed(1); emit('time'); },
+    setSpeed, setMode, setYear, playYears, stopPlay, unfollow, setBig, wide,
+    setWin(n) { win = n ? 1 : 0; winAuto = false; lastHud = 0; },
+     
+    followId(id) { const pick = hit => trains.find(x => hit(x) && !x.stopped) || trains.find(hit); const t = pick(x => x.id === id) || pick(x => x.r.id === id) || (id.replace(/\/$/, '').includes('/') ? null : pick(x => x.id.startsWith(id.replace(/\/$/, '') + '/'))); if (t) startFollow(t); return !!t; },
+    followRandom(filter) { const c = trains.filter(x => !x.r.K.city && !x.stopped && (!filter || filter(x))); if (!c.length) return false; startFollow(c[Math.floor(Math.random() * c.length)]); return true; },
+    flyTo(lon, lat, zoom) { follow = null; target = { cx: lon * COS, cy: lat, z: baseZ * (zoom || 6) }; emit('follow'); },
+    get state() { return { mode, year, speed, big: $('follow').classList.contains('big'), win, follow: follow ? { id: follow.id, route: follow.r.id, name: follow.r.name, ghost: follow.r.ghost, stopped: follow.stopped } : null, playing: !!playTimer, sec: secOfDay(simNow), ms: simNow, hasHistory: !!HIST, zoom: view.z / baseZ }; },
+    glowGone(ms) { glowUntil = performance.now() + (ms || 0); },
+    get trains() { return trains; }, get errors() { return errors.slice(); }, get sceneryOff() { return sceneryOff; }, get lite() { return lite; }, setFine(v) { fine = !!v; }, get sceneQ() { return sceneQ; },
+    routes: routes.map(r => ({ id: r.id, name: r.name, kind: r.kind, era: r.era, ghost: r.ghost, km: r.len, from: r.stops[0].name, to: r.stops[r.stops.length - 1].name, born: r.born, died: r.died, y1: r.y1 || null })),
+    stations: stationList, trackKmAt,
+     
+    goneKm: (() => { const L = g => { let s = 0; for (let i = 1; i < g.n; i++) s += Math.hypot(g.X[i] - g.X[i - 1], g.Y[i] - g.Y[i - 1]) * KM; return s; };
+      let gone = 0, now = 0; for (const t of tracks) if (t.kind === 'rail') { if (t.gone) gone += L(t); else now += L(t); }
+      return { km: Math.round(gone), pct: Math.round(1000 * gone / (gone + now)) / 10 }; })(),
+    lonlat(t) { return [t.x / COS, t.y]; },                                   
+    routePoint(id, km) { const r = routes.find(r => r.id === id); if (!r) return null; const P = { x: 0, y: 0 }; at(r, km, P); return [P.x / COS, P.y]; },    
+     
+    timesAt(name, n) {
+      const s = secOfDay(simNow), out = [];
+      for (const r of routes) {
+        if (!routeOn(r)) continue;
+        for (let dir = 0; dir < 2; dir++) {
+          const run = r.runs[dir], k = run.tl.findIndex(x => x.name === name); if (k < 0) continue;
+          const e = run.tl[k], last = k === run.tl.length - 1, stay = last ? 0 : e.dep - e.arr;
+          for (let i = 0; i < run.deps.length; i++) {
+            let w = (run.deps[i] + (last ? e.arr : e.dep) - s) % DAY; if (w < 0) w += DAY;
+            out.push({ wait: w, sec: (s + w) % DAY, arrive: last, here: !last && w <= stay, to: run.tl[run.tl.length - 1].name, from: run.tl[0].name, name: r.name, kind: r.kind, ghost: r.ghost, route: r.id, id: r.id + '/' + dir + '/' + i });
+          }
+        }
+      }
+      return out.sort((a, b) => a.wait - b.wait).slice(0, n || 6);
+    },
+     
+    dayCount(name) { let n = 0; for (const r of routes) { if (!routeOn(r)) continue; for (let dir = 0; dir < 2; dir++) { const run = r.runs[dir]; if (run.tl.some(x => x.name === name)) n += run.deps.length; } } return n; },
+     
+    landWords(land, n) { return LAND_GROUPS.map(([name, ks]) => [name, [...ks].reduce((a, k) => a + (land[k] || 0), 0)]).filter(x => x[1] >= .05).sort((a, b) => b[1] - a[1]).slice(0, n || 3).map(x => `${x[0]} ${Math.round(x[1] * 100)}%`); },
+    
+
+    stationFacts(name, ghost) {
+      const st = stationList.find(x => x.name === name && !!x.ghost === !!ghost); if (!st) return null;
+      const X = st.lon * COS, Y = st.lat, d2 = t => {    
+        let b = 1e9;
+        for (let i = 1; i < t.n; i++) {
+          const ax = (t.X[i - 1] - X) * KM, ay = (t.Y[i - 1] - Y) * KM, bx = (t.X[i] - X) * KM, by = (t.Y[i] - Y) * KM, ex = bx - ax, ey = by - ay, L = ex * ex + ey * ey;
+          const u = L ? Math.max(0, Math.min(1, -(ax * ex + ay * ey) / L)) : 0, px = ax + ex * u, py = ay + ey * u, v = px * px + py * py; if (v < b) b = v;
+        }
+        return b;
+      };
+       
+      const kinds = new Set(); for (const r of routes) if (!!r.ghost === !!ghost && r.stops.some(x => x.name === name)) kinds.add(r.kind === 'subway' || r.kind === 'tram' ? r.kind : 'rail');
+      let line = '', best = 1e9; const gone = new Set(), near = [];
+      for (const t of tracks) {
+        const v = d2(t);
+        if (!!t.gone === !!ghost && t.kind === 'rail' && kinds.has('rail')) { if (v < best) { best = v; line = t.name; } if (v < .09 && !near.includes(t.name)) near.push(t.name); }
+        if (!ghost && t.gone && v < .64) gone.add(t.name);    
+      }
+       
+      const CITY = { 'subway-namboku': '南北線', 'subway-tozai': '東西線', 'subway-toho': '東豊線', 'sapporo-tram': '札幌市電', 'e-sapporo-tram': '札幌市電', 'hakodate-tram': '函館市電' };
+      for (const r of routes) if (!!r.ghost === !!ghost && (r.kind === 'subway' || r.kind === 'tram') && r.stops.some(x => x.name === name)) { const nm = CITY[r.id] || CITY[r.id.replace(/-\d+$/, '')]; if (nm && !near.includes(nm)) near.push(nm); }
+      const lines = near.length ? near : line ? [line] : [];
+      const byKind = {}; let n = 0, first = 1e9, last = -1;
+      for (const r of routes) {
+        if (!!r.ghost !== !!ghost || (!ghost && r.era !== 'now')) continue;
+        for (let dir = 0; dir < 2; dir++) {
+          const run = r.runs[dir], e = run.tl.find(x => x.name === name); if (!e) continue;
+          const c = run.deps.length; n += c; byKind[r.kind] = (byKind[r.kind] || 0) + c;
+          for (const dp of run.deps) { const tt = ((dp + e.dep - 4 * 3600) % DAY + DAY) % DAY; if (tt < first) first = tt; if (tt > last) last = tt; }    
+        }
+      }
+      for (const l of lines) gone.delete(l);
+      return { line: lines[0] || '', lines, kinds: [...kinds], n, byKind, first: n ? (first + 4 * 3600) % DAY : null, last: n ? (last + 4 * 3600) % DAY : null, gone: [...gone] };
+    },
+     
+     
+    sceneAt(routeId, km, c, w, h, win, stopName, extra) {    
+      const r = routes.find(x => x.id === routeId); if (!r || !window.RailScenery) return false;
+      const A = { x: 0, y: 0 }, B = { x: 0, y: 0 }; at(r, km - .25, A); at(r, km + .25, B);
+      const heading = Math.atan2(B.x - A.x, B.y - A.y) * 180 / Math.PI, P = at(r, km, { x: 0, y: 0 });
+      const t = { r, d: km, dir: 0, stopped: !(extra && extra.v), v: extra && extra.v || 0 };
+      if (!RailScenery.ready(r)) return false;
+      RailScenery.draw(c, w, h, t, Object.assign({ lite: false, still: !(extra && extra.v), frame: extra ? undefined : 'none', day: lastSky.day, month: new Date(simNow + 9 * 3600e3).getUTCMonth() + 1, win: win ? 1 : 0, now: simNow, heading, lat: P.y, lon: P.x / COS, stop: stopName ? { name: stopName, d: km } : null }, extra || {}));
+      return true;
+    },
+    bestSide(routeId) { const r = routes.find(x => x.id === routeId); return r && window.RailScenery ? RailScenery.bestWindow({ r, dir: 0 }) : 0; },
+     
+    neighbors(name, ghost) {
+       
+       
+       
+      const pos = n => stationList.find(x => x.name === n && !!x.ghost === !!ghost), bad = n => /[((]/.test(n);
+      for (const tier of [['local', 'ghost'], ['rapid'], null]) {
+        let best = null, edge = null; const ends = [];
+        for (const r of routes) {
+          if (!!r.ghost !== !!ghost || (tier ? !tier.includes(r.kind) : ['local', 'ghost', 'rapid'].includes(r.kind))) continue;
+          const k = r.stops.findIndex(x => x.name === name); if (k < 0) continue;
+          const inner = k > 0 && k < r.stops.length - 1 && !bad(r.stops[k - 1].name) && !bad(r.stops[k + 1].name);
+          if (inner && (!best || r.stops.length > best.r.stops.length)) best = { r, k };
+          if (!inner && r.stops.length > 1) { const nb = r.stops[k > 0 ? k - 1 : 1].name; if (!bad(nb)) { ends.push({ r, k, nb }); if (!edge || r.stops.length > edge.r.stops.length) edge = { r, k }; } }
+        }
+        if (best) { const st = best.r.stops, k = best.k; return { prev: st[k - 1].name, next: st[k + 1].name, route: best.r.id, kind: best.r.kind, km: st[k].d }; }
+        if (!edge) continue;
+        const st = edge.r.stops, k = edge.k, one = (k > 0 ? st[k - 1] : st[1]).name, me = pos(name), p1 = pos(one);
+        let other = '', score = -.34;
+        if (me && p1) for (const e of ends) {
+          if (e.nb === one) continue; const p2 = pos(e.nb); if (!p2) continue;
+          const ax = (p1.lon - me.lon) * COS, ay = p1.lat - me.lat, bx = (p2.lon - me.lon) * COS, by = p2.lat - me.lat;
+          const c = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1); if (c < score) { score = c; other = e.nb; }
+        }
+        const first = k > 0;    
+        return { prev: first ? one : other, next: first ? other : one, route: edge.r.id, kind: edge.r.kind, km: st[k].d };
+      }
+      return null;
+    },
+    followTrain(id) { const t = trains.find(x => x.id === id); if (t) startFollow(t); return !!t; },
+     
+    rideFrom(id, depSec) {
+      const now = secOfDay(simNow), ahead = ((depSec - 50 - now) % DAY + DAY) % DAY;    
+      if (ahead > DAY - 120 || ahead < 1) { this.followTrain(id); return 'now'; }
+      simNow += ahead * 1000; offset = simNow - Date.now(); trains = compute(secOfDay(simNow)); emit('time');
+      const t = trains.find(x => x.id === id); if (t) startFollow(t);
+      return t ? 'jumped' : 'none';
+    }, toScreen(lon, lat) { return [sx(lon * COS), sy(lat)]; }, on(f) { listeners.push(f); }, view,
+  };
+
+   
+  try {
+    let km = 0, pts = 0, perDay = 0; for (const r of routes) { km += r.len; pts += Math.floor(r.len / .1) + 1; perDay += r.runs[0].deps.length + r.runs[1].deps.length; }
+    const man = n => n >= 1e4 ? '約' + Math.round(n / 1e4).toLocaleString('ja-JP') + '万' : Math.round(n).toLocaleString('ja-JP');
+    $('aboutScale').textContent = `作り込みの量:この画面には、${routes.length} の系統(いまの列車と、ありし日の列車)と、1日あたり ${perDay.toLocaleString('ja-JP')} 本ぶんのダイヤが入っています。車窓と線路の横顔は、全系統の線路に沿って 100m ごと(延べ ${Math.round(km / 100) * 100 >= 1000 ? '約' + (Math.round(km / 100) * 100).toLocaleString('ja-JP') : Math.round(km)} km、約${(pts / 1e4).toFixed(1)}万地点)に、左右の土地利用 14 か所と標高 17 か所を国のメッシュデータから拾って作りました(値にして${man(pts * 31)}個)。人の手で1つずつ描いたものではなく、プログラムと AI(Claude)で組み立てています。`;
+  } catch (e) { fail('about', e); }
+  addEventListener('resize', resize); resize(); view.z = baseZ; view.cy = 43.48;
+  requestAnimationFrame(frame);
+})();

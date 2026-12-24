@@ -1,0 +1,2 @@
+ 
+window.RAIL_SCENERY_X("g-nemuro", {"n":791,"step":0.1,"urb":["LV2L11.6L2.5L2.748LV.6L4.D","L12.L2.760VFLF.5L3.L3","L3P2VL5.2K.760V3LPV.3L2.L2P2.","L8.L.777L3.",".791",".791",".631L2.15V.2K2P.4P2KLPK2P.5PL.118","LD6LDL3HL.L2.L10F7.754L.","D9L13.4LVFVFVF2.755L2","D4L2PLK2P2L7V.L.5V2.F.758LP","D4L2.783VL","L.790",".716L.L3.L.12L3PL6.L2.5L2.36",".692PL2.P.94"],"did":[[3,15]],"lakes":[{"from":28.5,"to":33.1,"side":1,"name":"かなやま湖"},{"from":32.9,"to":39.5,"side":0,"name":"かなやま湖"}],"airports":[]});

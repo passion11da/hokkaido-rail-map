@@ -1,0 +1,2 @@
+ 
+window.RAIL_SCENERY_X("yama-south", {"n":808,"step":0.1,"urb":[".3L.2L2.L.792V3H2K","L11.788P.L.6","L10.788LP2.3LVP2",".801L2V2P.2",".808",".23K.784",".808","L.DL3.L3.L2.2L2.L.782F3L2.2","LD5L2.3PLP.L2.2LV2.778LPL5D","L5.2L.3LP4.777L.L.3L7D2",".7L.3P5.781L3.L6D",".11V.792LVHL",".13V.794",".808"],"did":[[801,802],[803,808]],"lakes":[],"airports":[]});

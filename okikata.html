@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>置き方の説明|北海道鉄道マップ</title>
+<style>
+body { margin: 0; background: #fffefb; color: #332d27; font: 16px/1.9 "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic", "Noto Sans JP", sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; }
+h1 { font-size: 24px; line-height: 1.4; margin: 0 0 6px; padding-bottom: 10px; border-bottom: 5px solid #2f9150; }
+h2 { font-size: 18px; margin: 34px 0 6px; }
+p, li { margin: 0 0 8px; }
+code { font: 14px/1.6 ui-monospace, Menlo, Consolas, monospace; background: #f1ede4; border-radius: 6px; padding: 2px 7px; overflow-wrap: anywhere; }
+.note { background: #fdf1e2; border-radius: 12px; padding: 12px 16px; margin-top: 12px; }
+a { color: #b85c05; }
+</style>
+<main>
+<h1>置き方の説明</h1>
+<p>「北海道鉄道マップ」を、展示の画面や授業で使うための説明です。<a href="index.html">地図にもどる</a></p>
+
+<h2>1. 置く</h2>
+<ol>
+  <li>このページのあるフォルダを、丸ごと手元に置きます(ファイルの集まりで、全体で数MBです)。</li>
+  <li>中の <code>index.html</code> を、ブラウザ(Chrome、Safari、Edge など)で開きます。</li>
+</ol>
+<p>これだけで動きます。インターネットにつながっていなくても動きます。登録やインストールは要りません。開いたあと、外へ通信することもありません。</p>
+
+<h2>2. 駅を1つ選んで映しておく</h2>
+<p>アドレスの最後に <code>#eki=駅名</code> を付けて開くと、その駅を中心に、このあと来る列車の一覧が出ます。</p>
+<p>例:<code>index.html#eki=増毛</code></p>
+<ul>
+  <li>廃止された駅でも出ます(2005年ごろにあった駅)。当時のおおよその本数で、いまの時刻に合わせて列車が走ります。</li>
+  <li>画面の「さがす」に駅名を入れて選んでも、同じ画面になります。ひらがなでも探せます。</li>
+  <li>この画面を出しているあいだは、自動の案内(おまかせ)は始まりません。置いたままにできます。</li>
+</ul>
+
+<h2>3. 時刻や表示を決めて開く</h2>
+<ul>
+  <li><code>#t=15:00</code> その時刻から始める(付けなければ、いまの時刻)</li>
+  <li><code>#shizuka</code> 自動の案内を始めない</li>
+  <li><code>#a</code>・<code>#b</code>・<code>#c</code> 見どころ(眺める・さかのぼる・乗る)から始める</li>
+  <li>いくつか付けるときは <code>&amp;</code> でつなぎます。例:<code>index.html#eki=増毛&amp;t=15:00</code></li>
+</ul>
+
+<h2>4. 守ってほしいこと</h2>
+<div class="note">
+<ul>
+  <li><b>列車の位置と時刻は推定です。</b>実際の運行とは違います。運行情報や時刻表の代わりには使えません。見る人にも、そう伝えてください。</li>
+  <li>画面の下の「推定表示」の帯は、隠さないでください。</li>
+  <li>「この地図について」にある出典を、消さないでください。国や鉄道会社が作ったものではありません。</li>
+</ul>
+</div>
+
+<h2>5. 出典</h2>
+<p>線路・駅・陸の形・車窓のもとは、「国土数値情報」(国土交通省)を加工して作成したものです。くわしい出典は、地図の右上の「操作」→「この地図について」にあります。</p>
+</main>

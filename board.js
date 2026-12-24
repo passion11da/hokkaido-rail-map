@@ -67,6 +67,8 @@
 .b-pin.g { border-color: var(--ghost); }
 @keyframes bPin { 50% { transform: scale(1.25); opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .b-pin { animation: none; } }
+
+.lm-open #board, .lm-open .b-pin { display: none; }
 @media (max-width: 640px) { #board .b-kana { font-size: 25px; } #board .b-sign.no-kana .b-name { font-size: 23px; } #board li { padding: 7px 4px; } }
 `;
   document.head.appendChild(css);
@@ -85,7 +87,7 @@
   const lineJa = n => LINE_JA[n] || n || '';
   const kindOf = t => KIND[t.kind] || (/特急/.test(t.name) ? '特急' : /急行/.test(t.name) ? '急行' : /快速/.test(t.name) ? '快速' : /市電|軌道/.test(t.name) ? '市電' : '普通');
   const hhmm = s => { const m = Math.floor(s / 60); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-  const waitText = t => t.here ? '停車中' : t.wait < 60 ? 'まもなく' : t.wait < 3600 ? `あと ${Math.round(t.wait / 60)}分` : `あと ${Math.floor(t.wait / 3600)}時間${Math.round(t.wait % 3600 / 60)}分`;
+  const waitText = t => t.here ? '停車中' : t.wait < 60 ? 'まもなく' : (m => m < 60 ? `あと ${m}分` : `あと ${Math.floor(m / 60)}時間${m % 60 ? m % 60 + '分' : ''}`)(Math.round(t.wait / 60));    
   const yomi = n => { const Y = window.RAIL_YOMI; const v = Y && (Y[n] || (Y.names && Y.names[n])); return typeof v === 'string' ? v : ''; };
 
   
@@ -138,16 +140,22 @@
     const following = !!R.state.follow;
     if (following !== hiddenByFollow) { hiddenByFollow = following; el.hidden = following; pin.hidden = following; if (!following) place(); }
     if (following) return;
-    const rows = R.timesAt(cur.name, Number(el.dataset.rows) || 5);
-    const ol = q('ol'), rk = rows.map(t => t.id + waitText(t)).join('|') || 'none';
+    const maxRows = Number(el.dataset.rows) || 5; let rows = R.timesAt(cur.name, maxRows);
+    
+
+    if (rows.length && rows.every(t => t.kind === 'tram' || t.kind === 'subway')) {
+      const G = new Map(); for (const t of R.timesAt(cur.name, 200)) { if (t.arrive) continue; const k = t.kind + '|' + t.to; let g = G.get(k); if (!g) G.set(k, g = { t, w: [] }); if (t.wait <= 5400) g.w.push(t.wait); }
+      rows = [...G.values()].slice(0, maxRows).map(g => Object.assign({}, g.t, { city: g.w.length > 1 ? `およそ ${Math.max(1, Math.round((g.w[g.w.length - 1] - g.w[0]) / (g.w.length - 1) / 60))}分おき` : 'いまは少ない時間です' }));
+    }
+    const ol = q('ol'), rk = rows.map(t => t.city ? t.to + t.city : t.id + waitText(t)).join('|') || 'none';
     const same = ol.dataset.k === rk; ol.dataset.k = rk; if (!same) ol.textContent = '';
     if (!same) for (const t of rows) {
       const li = document.createElement('li');
-      if (t.ghost) li.classList.add('g'); if (t.here) li.classList.add('here'); else if (t.wait < 60) li.classList.add('soon');
+      if (t.ghost) li.classList.add('g'); if (t.here) li.classList.add('here'); else if (t.wait < 60 && !t.city) li.classList.add('soon');
       const add = (c, s) => { const e = document.createElement('span'); e.className = c; e.textContent = s; li.appendChild(e); };
-      add('b-t', hhmm(t.sec)); add('b-k', kindOf(t));
+      if (!t.city) add('b-t', hhmm(t.sec)); add('b-k', kindOf(t));
       add('b-to', t.arrive ? `${t.from} から着` : `${t.to} 行き`);
-      add('b-w', waitText(t));
+      add('b-w', t.city || waitText(t));
        
       if (!t.arrive) { li.classList.add('can'); li.title = 'この列車に乗って、車窓を見る'; li.onclick = safe(() => ride(t)); }
       ol.appendChild(li);
@@ -199,7 +207,7 @@
       V.hidden = !R.sceneAt(cur.nb.route, cur.nb.km, g, w, h, cur.side, null);
     } else V.hidden = true;
     const allGhost = rows.length ? rows.every(t => t.ghost) : cur.ghost;
-    q('.b-era').textContent = allGhost ? 'ありし日のダイヤ(推定)。いまは列車は来ません' : '推定のダイヤです。実際の時刻とは違います';
+    q('.b-era').textContent = allGhost ? 'ありし日のダイヤ(推定)。いまは列車は来ません。行き先は、なくなった区間の端までです' : '推定のダイヤです。実際の時刻とは違います';
   }
 
   function movePin() {

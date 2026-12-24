@@ -233,34 +233,20 @@
     g.globalCompositeOperation = gb;
     if (se.snow) { g.fillStyle = rgb(C([240, 244, 250], 0, 1, .5), .95); for (const [x, y, r] of [[.28, .5, .13], [.72, .5, .13], [.5, .14, .1]]) { g.beginPath(); g.ellipse(w * x, h * y, w * r, h * .05, 0, Math.PI, TAU); g.fill(); } }
   }
-  function pSnowBank(g, w, h, rnd, C) {    
-    const ph = [rnd() * TAU, rnd() * TAU, rnd() * TAU], hg = x => { const u = x / w, win = Math.sin(Math.PI * u); return h * (.4 + win * (.2 * Math.sin(TAU * u + ph[0]) + .14 * Math.sin(TAU * 2 * u + ph[1]) + .08 * Math.sin(TAU * 3 * u + ph[2]) + .2)); };
-    const top = x => h - hg(x), crown = x => top(x) + h * (.05 + .05 * Math.sin(x / w * 9 + ph[1]) + .03 * Math.sin(x / w * 21 + ph[2])) + 1.5;
-    const prof = () => { g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 3) g.lineTo(x, top(x)); g.lineTo(w, h); g.closePath(); };
-    prof(); g.fillStyle = rgb(C([196, 210, 234], -.5, 0, .3), 1); g.fill();    
-    g.save(); prof(); g.clip();
-    const fg = g.createLinearGradient(0, h * .5, 0, h); fg.addColorStop(0, 'rgba(120,146,196,0)'); fg.addColorStop(1, 'rgba(110,136,190,.55)'); g.fillStyle = fg; g.fillRect(0, h * .5, w, h * .5);    
-    g.fillStyle = rgb(C([248, 250, 254], 0, 1, .5), 1); g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 3) g.lineTo(x, top(x)); for (let x = w; x >= 0; x -= 3) g.lineTo(x, crown(x)); g.closePath(); g.fill();    
-    g.strokeStyle = rgb(C([120, 146, 190], -.8, 0, .3), .22); g.lineWidth = Math.max(2, h * .03); g.beginPath(); for (let x = 0; x <= w; x += 3) { const y = crown(x) + g.lineWidth * .4; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
-    const sy = h * (.62 + .08 * rnd());    
-    g.strokeStyle = rgb(C([120, 144, 186], -.8, 0, .3), .6); g.lineWidth = Math.max(1.5, h * .014);
-    g.beginPath(); g.moveTo(0, sy); for (let x = 0; x <= w; x += 6) g.lineTo(x, sy + 2.5 * Math.sin(x * .05 + ph[0]) + 1.5 * Math.sin(x * .17)); g.stroke();
-    g.strokeStyle = rgb(C([252, 253, 255], 0, 1, .6), .7); g.lineWidth = Math.max(1, h * .008); g.beginPath(); g.moveTo(0, sy + 3); for (let x = 0; x <= w; x += 6) g.lineTo(x, sy + 4 + 2.5 * Math.sin(x * .05 + ph[0])); g.stroke();
-    for (let i = 0; i < 9; i++) {    
-      const x = rnd() * w, y = h * (.45 + .4 * rnd()), l = w * (.04 + .1 * rnd());
-      g.strokeStyle = rgba3(C([86, 80, 80], 0, 0, .2), .1 + .12 * rnd()); g.lineWidth = 1 + rnd() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + (rnd() - .5) * 3); g.stroke();
-    }
-    for (let i = 0; i < 6; i++) {    
-      const x = w * (.08 + .84 * rnd()), y = top(x) + h * (.06 + .3 * rnd()), s = h * (.05 + .06 * rnd());
-      g.fillStyle = rgb(C([228, 238, 252], .4, .9, .4), 1); g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * 1.1, y - s * .2); g.lineTo(x + s * .6, y + s * .8); g.lineTo(x - s * .8, y + s * .6); g.lineTo(x - s, y - s * .3); g.closePath(); g.fill();
-      g.fillStyle = rgb(C([140, 166, 206], -.8, 0, .3), .7); g.beginPath(); g.moveTo(x + s * 1.1, y - s * .2); g.lineTo(x + s * .6, y + s * .8); g.lineTo(x - s * .8, y + s * .6); g.lineTo(x, y + s * .1); g.closePath(); g.fill();
-    }
-    for (let i = 0; i < 70; i++) { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(rnd() * w, top(rnd() * w) + h * .1 + rnd() * h * .5, 1, 1); }
-    g.restore();
-    for (let i = 0; i < 6; i++) {    
-      const x = w * (.05 + .9 * rnd()), y = top(x) + 3, ln = h * (.12 + .2 * rnd());
-      g.strokeStyle = rgb(C([128, 104, 72], 0, .3), 1); g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (rnd() - .5) * 6, y - ln * .6, x + (rnd() - .5) * 14, y - ln); g.stroke();
-    }
+   
+  function pBankBit(g, w, h, rnd, C, v) {
+    if (v < 4) {
+      const n = 1 + (rnd() * 3 | 0);
+      for (let i = 0; i < n; i++) {
+        const x = w * (.3 + .2 * i + .12 * rnd()), s = h * (i ? .06 + .08 * rnd() : .13 + .1 * rnd()), y = h * .86 - s * .5; g.save(); g.translate(x, y); g.rotate((rnd() - .5) * .9); g.scale(1.25, .85); g.translate(-x, -y);
+        g.fillStyle = rgb(C([128, 152, 196], -.8, 0, .3), .3); ell(g, x + (C.sx || .2) * s, h * .86, s * 1.5, s * .32); g.fill();
+        g.lineJoin = 'round'; g.lineWidth = s * .3;
+        g.fillStyle = g.strokeStyle = rgb(C([216, 228, 246], .2, .7, .4), 1); g.beginPath(); g.moveTo(x - s * .8, y + s * .5); g.lineTo(x - s * .55, y - s * .4); g.lineTo(x + s * .15, y - s * .65); g.lineTo(x + s * .8, y - s * .05); g.lineTo(x + s * .7, y + s * .5); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = rgb(C([164, 184, 218], -.6, 0, .3), .85); g.beginPath(); g.moveTo(x + s * .15, y - s * .3); g.lineTo(x + s * .8, y); g.lineTo(x + s * .7, y + s * .55); g.lineTo(x + s * .1, y + s * .6); g.closePath(); g.fill(); g.restore();
+      }
+    } else if (v < 6) for (let i = 0; i < 5; i++) { const x = w * (.1 + .4 * rnd()), y = h * (.3 + .5 * rnd()); g.strokeStyle = rgb(C([96, 90, 92], 0, 0, .2), .1 + .1 * rnd()); g.lineCap = 'round'; g.lineWidth = h * (.02 + .03 * rnd()); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w * .2, y + h * .05 * (rnd() - .5), x + w * (.25 + .2 * rnd()), y); g.stroke(); }
+    else if (v < 9) for (let i = 0; i < 5; i++) { const x = w * (.3 + .4 * rnd()), ln = h * (.4 + .5 * rnd()), b = (rnd() - .5) * w * .3; g.strokeStyle = rgb(C([134, 108, 74], 0, .3), 1); g.lineWidth = Math.max(1, h * .02); g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + b * .3, h - ln * .6, x + b, h - ln); g.stroke(); if (v === 7) { g.fillStyle = rgb(C([164, 136, 96], 0, .5), 1); ell(g, x + b, h - ln, w * .012, h * .06, b / w); g.fill(); } }
+    else for (let i = 0; i < 9; i++) { g.fillStyle = rgb(C([236, 242, 252], 0, .8, .5), .8); const r = h * (.012 + .03 * rnd()); ell(g, w * (.1 + .8 * rnd()), h * (.35 + .55 * rnd()), r * 1.3, r); g.fill(); }
   }
   const rgba3 = (c, a) => rgb(c, a);
   function pFence(g, w, h, rnd, C, se) {    
@@ -310,65 +296,153 @@
   }
   PLANT.reed = pReed; HM.reed = 1.4; ASP.reed = .8;
   function speck(g, w, h, rnd, n) { for (let i = 0; i < n; i++) { g.fillStyle = rnd() < .5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.13)'; g.fillRect(rnd() * w, rnd() * h, 1, 1); } }
-  function snowCap(g, C, w, y, th, dirty) { g.fillStyle = rgb(dirty ? C([208, 208, 212], 0, 1, .4) : C([240, 244, 250], 0, 1, .5), .95); g.fillRect(0, y, w, th); g.beginPath(); g.ellipse(w * .5, y + th, w * .5, th * .6, 0, Math.PI, TAU); g.fill(); }
-  function pConc(g, w, h, rnd, C, se) {    
-    g.fillStyle = rgb(C([152, 150, 144], 0, .1), 1); g.fillRect(0, 0, w, h);
-    g.fillStyle = rgb(C([178, 176, 170], .4, 1), 1); g.fillRect(0, 0, w, h * .09);
-    g.fillStyle = rgb(C([104, 102, 98], -.5, 0), .6); g.fillRect(0, h * .09, w, h * .02);
-    g.fillStyle = rgb(C([112, 108, 100], -.3, 0), .7); g.fillRect(0, h * .9, w, h * .1);
-    for (let k = 0; k < 3; k++) { g.fillStyle = 'rgba(30,28,26,.45)'; g.fillRect(w * k / 3, h * .1, 1.6, h * .8); }
-    for (let i = 0; i < 9; i++) { const x = rnd() * w, y0 = h * (.12 + .3 * rnd()), l = h * (.2 + .5 * rnd()); const sg = g.createLinearGradient(0, y0, 0, y0 + l); sg.addColorStop(0, 'rgba(40,40,36,0)'); sg.addColorStop(.3, `rgba(40,40,36,${.12 + .14 * rnd()})`); sg.addColorStop(1, 'rgba(40,40,36,0)'); g.fillStyle = sg; g.fillRect(x, y0, 2 + 5 * rnd(), l); }
-    if (!se.snow) { for (let i = 0; i < 6; i++) { g.fillStyle = rgb(C([86, 112, 60], 0, .3), .5); ell(g, rnd() * w, h * (.88 + .1 * rnd()), w * .06, h * .05); g.fill(); } g.strokeStyle = rgb(C([100, 140, 66], 0, .4), 1); g.lineWidth = 1.2; for (let i = 0; i < 4; i++) { const x = rnd() * w; g.beginPath(); g.moveTo(x, 1); g.lineTo(x + (rnd() - .5) * 6, -h * .08 * rnd()); g.stroke(); } }
-    speck(g, w, h, rnd, 160);
-    if (se.snow) snowCap(g, C, w, 0, h * .06, true);
+   
+  function snowCap(g, C, w, y, th, dirty) {
+    const up = x => y + th * (.35 + .2 * Math.sin(x / w * TAU + y) + .12 * Math.sin(x / w * TAU * 3 + 1)), dn = x => y + th * (1.35 + .25 * Math.sin(x / w * TAU * 2 + 2) + .15 * Math.sin(x / w * TAU * 5));
+    const band = (a, b, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, a(0)); for (let x = 0; x <= w + 2; x += 3) g.lineTo(x, a(x)); for (let x = w + 2; x >= 0; x -= 3) g.lineTo(x, b(x)); g.closePath(); g.fill(); };
+    band(up, dn, rgb(dirty ? C([170, 176, 190], -.4, 0, .4) : C([176, 194, 226], -.5, 0, .4), 1));
+    band(up, x => up(x) + (dn(x) - up(x)) * .68, rgb(dirty ? C([222, 224, 230], 0, 1, .4) : C([246, 249, 253], 0, 1, .5), 1));
   }
-  function pSound(g, w, h, rnd, C, se) {    
-    g.fillStyle = rgb(C([116, 134, 126], 0, .1), 1); g.fillRect(0, 0, w, h);
-    for (let y = h * .06; y < h * .96; y += h * .055) { g.fillStyle = rgb(C([160, 176, 168], .3, 1), .45); g.fillRect(0, y, w, h * .012); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, y + h * .02, w, h * .01); }
-    g.fillStyle = rgb(C([70, 76, 80], 0, 0), 1); g.fillRect(0, 0, w * .035, h); g.fillRect(w * .5, 0, w * .03, h);
-    g.fillStyle = rgb(C([90, 98, 102], 0, 0), 1); g.fillRect(0, 0, w, h * .035);
-    for (let i = 0; i < 6; i++) { const x = rnd() * w, y0 = h * (.1 + .4 * rnd()); g.fillStyle = 'rgba(30,34,30,.14)'; g.fillRect(x, y0, 2 + 3 * rnd(), h * (.2 + .4 * rnd())); }
-    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, h * .94, w, h * .06); speck(g, w, h, rnd, 80);
-    if (se.snow) snowCap(g, C, w, 0, h * .04, true);
-  }
-  function pIron(g, w, h, rnd, C, se) {    
-    const n = 22, bw = Math.max(1.5, w / n * .3);
-    g.fillStyle = rgb(C([150, 148, 142], 0, .1), 1); g.fillRect(0, h * .86, w, h * .14);
-    g.fillStyle = rgb(C([186, 184, 178], .4, 1), 1); g.fillRect(0, h * .86, w, h * .02);
-    for (let i = 0; i <= n; i++) {
-      const x = w * i / n; g.fillStyle = rgb(C([58, 62, 68], 0, .2), 1); g.fillRect(x - bw / 2, h * .12, bw, h * .76);
-      g.beginPath(); g.moveTo(x - bw, h * .12); g.lineTo(x, h * .02); g.lineTo(x + bw, h * .12); g.fill();
+   
+  function ivy(g, w, h, rnd, C, se, x0, x1, y0, len) {
+    const bare = se.snow || se.late, cols = se.autumn ? [[176, 58, 44], [202, 96, 48], [140, 50, 44]] : se.spring ? [[116, 160, 74], [92, 138, 66]] : [[58, 112, 56], [80, 134, 62], [44, 92, 50]];
+    for (let i = 0; i < 9; i++) {
+      const x = x0 + (x1 - x0) * rnd(), l = len * (.35 + .65 * rnd()) * Math.sin(Math.PI * clamp((x - x0) / (x1 - x0) * .8 + .1, 0, 1)), dx = (rnd() - .5) * w * .1;
+      g.strokeStyle = rgb(C([92, 74, 58], 0, .1), .8); g.lineWidth = Math.max(.8, h * .01); g.beginPath(); g.moveTo(x, y0); g.quadraticCurveTo(x + dx, y0 + l * .5, x + dx * .6, y0 + l); g.stroke();
+      if (!bare) for (let k = 0; k < 9; k++) { const t = rnd(), r = h * (.022 + .022 * rnd()); g.fillStyle = rgb(C(cols[(rnd() * cols.length) | 0], rnd() - .5, .9 - t), 1); ell(g, x + dx * t + (rnd() - .5) * h * .1, y0 + l * t, r, r * .8, rnd() * 3); g.fill(); }
     }
-    g.fillStyle = rgb(C([50, 54, 60], 0, 0), 1); g.fillRect(0, h * .24, w, h * .03); g.fillRect(0, h * .72, w, h * .03);
-    g.fillStyle = rgb(C([40, 44, 50], 0, 0), 1); g.fillRect(0, 0, w * .03, h);
-    for (let i = 0; i < 6; i++) { g.fillStyle = rgb(C([150, 84, 44], 0, 0), .35); g.fillRect(w * rnd(), h * (.3 + .4 * rnd()), 2, h * (.1 + .2 * rnd())); }
-    if (se.snow) { g.fillStyle = rgb(C([240, 244, 250], 0, 1, .5), .9); g.fillRect(0, h * .23, w, h * .015); g.fillRect(0, h * .85, w, h * .03); }
   }
-  function pHedge(g, w, h, rnd, C, se) {    
-    const bare = se.snow || se.late, cols = se.autumn ? [[150, 130, 60], [190, 110, 40], [120, 120, 50]] : bare ? [[96, 84, 62], [110, 96, 70]] : se.spring ? [[100, 150, 70], [128, 170, 84]] : [[44, 92, 48], [62, 112, 54], [34, 76, 44]];
-    g.fillStyle = rgb(C(mix(cols[0], [10, 20, 10], .45), 0, 0), 1); g.fillRect(0, h * .12, w, h * .88);
-    for (let i = 0; i < w * 1.6; i++) { const x = rnd() * w, y = h * (.1 + .85 * rnd()), r = h * (.05 + .05 * rnd()), b = cols[(rnd() * cols.length) | 0], up = 1 - y / h; g.fillStyle = rgb(C(mix(mix(b, [14, 28, 14], .35 * (1 - up)), [220, 235, 140], .12 * up), x / w - .5, up), 1); ell(g, x, y, r, r * .72, rnd() * 3); g.fill(); if (x < r) { ell(g, x + w, y, r, r * .72); g.fill(); } if (x > w - r) { ell(g, x - w, y, r, r * .72); g.fill(); } }
-    if (se.snow) snowCap(g, C, w, h * .06, h * .1, false);
-    grounding(g, w, h, .4);
+  function pConc(g, w, h, rnd, C, se, e) {    
+    g.fillStyle = rgb(C([152, 150, 144], 0, .1), 1); g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 3; k++) { const t = rnd(); g.fillStyle = rgb(C(t < .4 ? [166, 160, 148] : t < .75 ? [142, 142, 138] : [150, 154, 148], 0, .1), .75); g.fillRect(w * k / 3, 0, w / 3, h); }
+    g.fillStyle = rgb(C([186, 184, 178], .4, 1), 1); g.fillRect(0, 0, w, h * .1);
+    g.fillStyle = rgb(C([104, 102, 98], -.5, 0), .6); g.fillRect(0, h * .1, w, h * .03);
+    g.fillStyle = rgb(C([112, 108, 100], -.3, 0), .6); g.fillRect(0, h * .88, w, h * .12);
+    for (let k = 0; k < 3; k++) { g.fillStyle = 'rgba(30,28,26,.4)'; g.fillRect(w * k / 3, h * .12, 1.6, h * .8); g.fillStyle = 'rgba(30,30,30,.55)'; ell(g, w * (k + .5) / 3, h * .7, h * .03, h * .03); g.fill(); g.fillStyle = 'rgba(40,44,38,.14)'; g.fillRect(w * (k + .5) / 3 - h * .025, h * .72, h * .05, h * .2); }
+    for (let i = 0; i < 7; i++) { const x = rnd() * w, l = h * (.2 + .5 * rnd()); const sg = g.createLinearGradient(0, h * .1, 0, h * .1 + l); sg.addColorStop(0, `rgba(40,40,36,${.12 + .14 * rnd()})`); sg.addColorStop(1, 'rgba(40,40,36,0)'); g.fillStyle = sg; g.fillRect(x, h * .1, 2 + 5 * rnd(), l); }
+    if (rnd() < .6) { const a = w * .5 * rnd(); ivy(g, w, h, rnd, C, se, a, a + w * .45, h * .04, h * .8); }
+    if (!se.snow) for (let i = 0; i < 6; i++) { g.fillStyle = rgb(C([86, 112, 60], 0, .3), .5); ell(g, rnd() * w, h * (.9 + .1 * rnd()), w * .05, h * .06); g.fill(); }
+    speck(g, w, h, rnd, 160);
+    if (e) for (const [on, x] of [[e.l, 0], [e.r, w - h * .16]]) if (on) { g.fillStyle = rgb(C([172, 170, 162], .2, .4), 1); g.fillRect(x, 0, h * .16, h); g.fillStyle = 'rgba(30,28,26,.3)'; g.fillRect(x + (x ? 0 : h * .15), 0, h * .02, h); }
+    if (se.snow) snowCap(g, C, w, 0, h * .12, true);
   }
-  function pShed(g, w, h, rnd, C, se) {    
-    const metal = rnd() < .5, base = metal ? [132, 126, 118] : [120, 98, 76];
-    g.fillStyle = rgb(C(base, 0, .1), 1); g.fillRect(0, h * .08, w, h * .92);
-    if (metal) for (let x = 0; x < w; x += w / 28) { g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(x, h * .08, w * .012, h * .92); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x + w * .014, h * .08, w * .012, h * .92); }
-    else for (let y = h * .08; y < h; y += h * .1) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, y, w, 1.5); g.fillStyle = 'rgba(255,240,210,.06)'; g.fillRect(0, y + 1.5, w, h * .03); }
-    g.fillStyle = rgb(C([70, 66, 62], 0, 0), 1); g.fillRect(0, 0, w, h * .1);
-    for (let i = 0; i < 6; i++) { g.fillStyle = rgb(C([150, 80, 44], 0, 0), .25); g.fillRect(w * rnd(), h * (.2 + .6 * rnd()), 3, h * (.1 + .3 * rnd())); }
-    if (rnd() < .5) { g.fillStyle = rgb(C([40, 44, 50], 0, 0), 1); g.fillRect(w * .55, h * .3, w * .16, h * .2); g.fillStyle = rgb(C([120, 140, 160], .3, .6), .5); g.fillRect(w * .56, h * .31, w * .06, h * .18); }
-    speck(g, w, h, rnd, 100); if (se.snow) snowCap(g, C, w, 0, h * .05, false);
+  function pSound(g, w, h, rnd, C, se, e) {    
+    const m = h * .52, post = rgb(C([92, 102, 106], 0, .1), 1), tint = rnd() < .5 ? [126, 146, 136] : [140, 146, 142];
+    g.fillStyle = rgb(C([190, 214, 222], .2, .6), .2); g.fillRect(0, h * .04, w, m);
+    g.fillStyle = 'rgba(255,255,255,.1)'; for (const x of [.12, .62]) { g.beginPath(); g.moveTo(w * (x + .1), h * .04); g.lineTo(w * (x + .19), h * .04); g.lineTo(w * (x + .07), m); g.lineTo(w * (x - .02), m); g.closePath(); g.fill(); }    
+    for (let k = 0; k < 2; k++) { g.fillStyle = rgb(C(mix(tint, [104, 122, 116], .5 * rnd()), 0, .1), 1); g.fillRect(w * k / 2, m, w / 2, h - m); }
+    for (let y = m + h * .05; y < h * .94; y += h * .07) { g.fillStyle = rgb(C([176, 190, 182], .3, 1), .4); g.fillRect(0, y, w, h * .012); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(0, y + h * .022, w, h * .01); }
+    for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(30,34,30,.13)'; g.fillRect(rnd() * w, m + h * .1 * rnd(), 2 + 3 * rnd(), h * (.1 + .3 * rnd())); }
+    if (rnd() < .5) { const a = w * .5 * rnd(); ivy(g, w, h, rnd, C, se, a, a + w * .3, m, h * .42); }
+    g.fillStyle = post; g.fillRect(0, 0, w * .022, h); g.fillRect(w * .5, 0, w * .022, h); if (e && e.r) g.fillRect(w * .978, 0, w * .022, h);
+    g.fillRect(0, h * .02, w, h * .028); g.fillRect(0, m - h * .015, w, h * .035);
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, h * .95, w, h * .05);
+    if (se.snow) snowCap(g, C, w, -h * .01, h * .035, true);
+  }
+  function pIron(g, w, h, rnd, C, se, e) {    
+    const n = 10, bw = Math.max(1.2, w / n * .11), col = rgb(C([82, 98, 94], 0, .3), 1);
+    g.fillStyle = rgb(C([158, 156, 148], 0, .1), 1); g.fillRect(0, h * .84, w, h * .16);
+    g.fillStyle = rgb(C([190, 188, 182], .4, 1), 1); g.fillRect(0, h * .84, w, h * .03);
+    g.fillStyle = col; for (let i = 0; i < n; i++) g.fillRect(w * (i + .5) / n - bw / 2, h * .12, bw, h * .74);
+    g.fillRect(0, h * .12, w, h * .035); g.fillRect(0, h * .7, w, h * .03);
+    g.fillStyle = rgb(C([160, 178, 170], .4, 1), .7); g.fillRect(0, h * .12, w, h * .012);
+    g.fillStyle = col; g.fillRect(0, h * .04, w * .03, h * .8); if (e && e.r) g.fillRect(w * .97, h * .04, w * .03, h * .8);
+    for (let i = 0; i < 6; i++) { g.fillStyle = rgb(C([150, 84, 44], 0, 0), .35); g.fillRect(w * rnd(), h * .86, 2, h * .1 * rnd()); }
+    if (rnd() < .4) ivy(g, w, h, rnd, C, se, w * .1, w * .5, h * .14, h * .6);
+    if (se.snow) { snowCap(g, C, w, h * .08, h * .04, false); snowCap(g, C, w, h * .78, h * .08, false); }
+  }
+   
+  function pHedge(g, w, h, rnd, C, se, e) {
+    const ever = !(e && e.kind), bare = !ever && (se.snow || se.late), er = Math.min(w * .42, h * .6), T = h * .17;
+    const sh = t => 1 - Math.pow(1 - Math.pow(clamp(t, 0, 1), 2.6), 1 / 2.6);    
+    const top = x => T + h * (.022 * Math.sin(x / w * TAU * 2 + 1) + .014 * Math.sin(x / w * TAU * 5)) + (h - T) * Math.max(e && e.l && x < er ? sh(1 - x / er) : 0, e && e.r && x > w - er ? sh(1 - (w - x) / er) : 0);
+    const body = () => { g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 2) g.lineTo(x, top(x) + h * .03); g.lineTo(w, h); g.closePath(); };
+    if (bare) {
+      const bg = g.createLinearGradient(0, T, 0, h); bg.addColorStop(0, rgb(C([126, 108, 96], 0, .2), .3)); bg.addColorStop(1, rgb(C([92, 78, 72], 0, 0), .8)); body(); g.fillStyle = bg; g.fill();
+      for (let q = 0; q < 4; q++) {    
+        g.strokeStyle = rgb(C([[92, 72, 62], [118, 92, 76], [142, 116, 96], [104, 70, 62]][q], q / 3 - .4, .2), .85); g.lineWidth = Math.max(.7, h * (.013 - .002 * q)); g.beginPath();
+        for (let i = 0; i < w * .2; i++) { const x = rnd() * w, tp = top(x), y0 = h - (h - tp) * .55 * rnd(), y1 = Math.max(tp, y0 - h * (.18 + .3 * rnd())), dx = (rnd() - .5) * h * .22; g.moveTo(x, y0); g.quadraticCurveTo(x + dx * .2, (y0 + y1) / 2, x + dx, y1); const mx = x + dx * .45, my = y0 + (y1 - y0) * .55; g.moveTo(mx, my); g.lineTo(mx + (rnd() - .5) * h * .2, Math.max(top(mx), my - h * .14)); }
+        g.stroke();
+      }
+    } else {
+      const cols = ever ? (se.snow || se.late ? [[42, 72, 52], [54, 84, 58], [34, 60, 46]] : se.spring ? [[58, 104, 56], [86, 134, 66], [46, 88, 50]] : [[42, 86, 50], [56, 102, 54], [34, 72, 44]]) : se.autumn ? [[186, 74, 46], [204, 118, 52], [152, 58, 46]] : se.spring ? [[116, 164, 78], [140, 182, 92], [96, 146, 70]] : [[70, 122, 58], [92, 144, 66], [58, 106, 54]];
+      body(); g.fillStyle = rgb(C(mix(cols[0], [16, 28, 20], .36), 0, 0), 1); g.fill();
+      for (let i = 0; i < w * 1.7; i++) {
+        const x = rnd() * w, tp = top(x), y = tp + (h - tp) * Math.pow(rnd(), 1.15), r = h * (.022 + .03 * rnd()), up = 1 - (y - tp) / (h - T);
+        if (y > h - r) continue; const b = cols[(rnd() * 3) | 0]; g.fillStyle = rgb(C(mix(mix(b, [16, 28, 18], .3 * (1 - up)), [232, 238, 160], .2 * up * up), 0, up * .9), 1);
+        const a = rnd() * 3; for (const q of [0, x < r ? w : null, x > w - r ? -w : null]) if (q != null) { if (q && e && (e.l || e.r)) continue; ell(g, x + q, y, r, r * .62, a); g.fill(); }
+      }
+      if (!ever && (se.m === 6 || se.m === 5)) for (let i = 0; i < 40; i++) { const x = rnd() * w; g.fillStyle = rgb(C([244, 240, 232], 0, .8, .3), .95); const tp = top(x); ell(g, x, tp + (h - tp) * .7 * rnd() + h * .03, h * .014, h * .014); g.fill(); }    
+    }
+    grounding(g, w, h, .35);
+    if (se.snow) {    
+      const lob = x => .55 + .3 * Math.sin(x / w * TAU * 3 + 1) + .22 * Math.sin(x / w * TAU * 7 + 2), thin = x => clamp(1 - (top(x) - T - h * .04) / (h * .4), 0, 1), up = x => top(x) - h * .11 * (.55 + .45 * lob(x)) * thin(x), dn = x => top(x) + h * .02 + h * .11 * lob(x) * thin(x);
+      for (const [q, col] of [[1, rgb(C([170, 190, 224], -.5, 0, .4), 1)], [.62, rgb(C([248, 250, 254], 0, 1, .5), 1)]]) { g.fillStyle = col; g.beginPath(); g.moveTo(0, up(0)); for (let x = 0; x <= w + 2; x += 2) g.lineTo(x, up(x)); for (let x = w + 2; x >= 0; x -= 2) g.lineTo(x, up(x) + (dn(x) - up(x)) * q); g.closePath(); g.fill(); }
+      for (let i = 0; i < (ever ? 9 : 6); i++) { const x = w * (.06 + .88 * rnd()), tp = top(x), y = tp + (h - tp) * (.3 + .5 * rnd()), r = h * (.03 + .05 * rnd()); if (tp > h * .5) continue; g.fillStyle = rgb(C([184, 202, 232], -.4, .2, .4), .9); ell(g, x, y + r * .22, r * 1.2, r * .4); g.fill(); g.fillStyle = rgb(C([246, 249, 254], 0, 1, .5), .95); ell(g, x, y, r, r * .36); g.fill(); }    
+    }
+  }
+  function pPlank(g, w, h, rnd, C, se, e) {    
+    const n = 11, pw = w / n, old = [[128, 104, 80], [146, 120, 92], [112, 96, 80], [138, 126, 110], [120, 90, 70]], kd = e && e.v % 4;
+    g.fillStyle = rgb(C([84, 68, 54], -.3, 0), 1); g.fillRect(0, h * .3, w, h * .06); g.fillRect(0, h * .74, w, h * .06);
+    for (let i = 0; i < n; i++) {
+      const t = h * (.13 + .05 * rnd()), b = C(old[(rnd() * 5) | 0], 0, .15), x = i * pw + pw * .08, ww = pw * .8, tl = (rnd() - .5) * pw * .12; if (rnd() < .06) continue;
+      g.fillStyle = rgb(b, 1); g.beginPath(); g.moveTo(x, h); g.lineTo(x + tl, t); g.lineTo(x + ww + tl, t + (rnd() - .5) * h * .03); g.lineTo(x + ww, h); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,240,210,.12)'; g.fillRect(x + tl, t + 1, ww * .22, h * .8); g.strokeStyle = 'rgba(40,28,18,.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + ww * .6, t + h * .1); g.lineTo(x + ww * .55, h * .95); g.stroke();
+      g.fillStyle = 'rgba(40,30,24,.6)'; ell(g, x + ww * .5, h * .33, 1.2, 1.2); g.fill(); ell(g, x + ww * .5, h * .77, 1.2, 1.2); g.fill();
+    }
+    if (kd === 1) { const x = w * .55, ww = w * .24; g.fillStyle = rgb(C([92, 112, 106], 0, .2), 1); g.fillRect(x, h * .1, ww, h * .9); g.fillStyle = 'rgba(0,0,0,.2)'; for (let k = 1; k < 5; k++) g.fillRect(x + ww * k / 5, h * .14, 1.4, h * .8); g.strokeStyle = rgb(C([70, 66, 60], 0, 0), 1); g.lineWidth = Math.max(1.5, h * .03); g.strokeRect(x, h * .1, ww, h * .9); g.fillStyle = rgb(C([206, 200, 180], .3, .8), 1); g.fillRect(x + ww * .8, h * .52, ww * .08, h * .08); }
+    if (kd === 2) { const x = w * .2, ww = w * .4; g.fillStyle = rgb(C([104, 82, 62], 0, 0), 1); g.fillRect(x, h * .02, w * .02, h * .98); g.fillRect(x + ww - w * .02, h * .02, w * .02, h * .98); g.fillStyle = rgb(C([196, 190, 172], 0, .3), 1); g.fillRect(x - w * .01, h * .08, ww + w * .02, h * .46); for (let k = 0; k < 4; k++) { g.fillStyle = rgb(C([[226, 214, 184], [206, 178, 158], [184, 202, 206], [222, 222, 214]][k], .2, .5), 1); g.fillRect(x + ww * (.05 + .235 * k), h * (.13 + .05 * rnd()), ww * .19, h * (.24 + .09 * rnd())); } g.fillStyle = rgb(C([98, 90, 82], 0, .4), 1); g.fillRect(x - w * .025, h * .03, ww + w * .05, h * .055); }
+    if (rnd() < .55) { const a = w * .5 * rnd(); ivy(g, w, h, rnd, C, se, a, a + w * .4, h * .17, h * .6); }
     grounding(g, w, h, .3);
+    if (se.snow) snowCap(g, C, w, h * .07, h * .07, false);
   }
-  function pBike(g, w, h, rnd, C) {
-    const cols = [[176, 60, 54], [60, 90, 150], [60, 60, 66], [190, 190, 186]], fc = rgb(C(cols[(rnd() * 4) | 0], 0, .3), 1), dk = rgb(C([40, 40, 44], 0, 0), 1), r = h * .3;
-    g.lineWidth = Math.max(1.2, h * .05);
-    for (const x of [w * .24, w * .76]) { g.strokeStyle = dk; g.beginPath(); g.arc(x, h - r, r, 0, TAU); g.stroke(); g.lineWidth = .7; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; g.beginPath(); g.moveTo(x + Math.cos(a) * r, h - r + Math.sin(a) * r); g.lineTo(x - Math.cos(a) * r, h - r - Math.sin(a) * r); g.stroke(); } g.lineWidth = Math.max(1.2, h * .05); }
-    g.strokeStyle = fc; g.beginPath(); g.moveTo(w * .24, h - r); g.lineTo(w * .46, h * .38); g.lineTo(w * .76, h - r); g.moveTo(w * .46, h * .38); g.lineTo(w * .68, h * .3); g.lineTo(w * .76, h - r); g.stroke();
-    g.strokeStyle = dk; g.beginPath(); g.moveTo(w * .66, h * .3); g.lineTo(w * .76, h * .24); g.moveTo(w * .4, h * .34); g.lineTo(w * .5, h * .34); g.stroke();
-    g.fillStyle = dk; g.fillRect(w * .74, h * .3, w * .14, h * .18);
+   
+  function pHut(g, w, h, rnd, C, se, v) {
+    const k = v % 5, y0 = h * .24, x0 = w * .1, x1 = w * .9, ww = x1 - x0, hh = h - y0, rf = [[92, 104, 112], [140, 74, 58], [96, 92, 88], [72, 104, 128], [0, 0, 0]][k];
+    g.fillStyle = 'rgba(18,24,22,.3)'; ell(g, w * .5, h * .985, w * .46, h * .015); g.fill();
+    if (k === 4) {
+      const arc = () => { g.beginPath(); g.moveTo(x0, h); g.lineTo(x0, h * .6); g.bezierCurveTo(x0, h * .16, x1, h * .16, x1, h * .6); g.lineTo(x1, h); g.closePath(); };
+      arc(); g.fillStyle = rgb(C([214, 226, 226], .2, .5), .62); g.fill(); g.save(); g.clip();
+      if (!se.snow) for (let i = 0; i < 26; i++) { g.fillStyle = rgb(C(se.autumn ? [150, 140, 70] : [88, 138, 70], 0, .3), .4); ell(g, x0 + ww * rnd(), h * (.8 + .2 * rnd()), h * .06, h * .08); g.fill(); }
+      const lg = g.createLinearGradient(x0, 0, x1, 0); lg.addColorStop(0, 'rgba(255,255,255,.35)'); lg.addColorStop(.4, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(60,80,100,.25)'); g.fillStyle = lg; g.fillRect(x0, 0, ww, h); g.restore();
+      g.strokeStyle = rgb(C([150, 160, 162], .2, .5), 1); g.lineWidth = Math.max(1.2, h * .014); arc(); g.stroke(); g.beginPath(); for (const t of [.36, .64]) { g.moveTo(x0 + ww * t, h); g.lineTo(x0 + ww * t, h * .31); } g.moveTo(x0, h * .62); g.lineTo(x1, h * .62); g.stroke();
+      if (se.snow) { g.fillStyle = rgb(C([180, 198, 228], -.5, 0, .4), 1); g.beginPath(); g.moveTo(x0 + ww * .1, h * .39); g.bezierCurveTo(x0 + ww * .3, h * .17, x0 + ww * .7, h * .17, x0 + ww * .9, h * .39); g.bezierCurveTo(x0 + ww * .7, h * .31, x0 + ww * .3, h * .33, x0 + ww * .1, h * .39); g.fill(); g.fillStyle = rgb(C([248, 250, 254], 0, 1, .5), 1); g.beginPath(); g.moveTo(x0 + ww * .13, h * .36); g.bezierCurveTo(x0 + ww * .3, h * .16, x0 + ww * .7, h * .16, x0 + ww * .87, h * .36); g.bezierCurveTo(x0 + ww * .7, h * .26, x0 + ww * .3, h * .28, x0 + ww * .13, h * .36); g.fill(); }
+      grounding(g, w, h, .25); return;
+    }
+    const base = [[176, 184, 176], [134, 104, 78], [118, 94, 72], [148, 138, 124]][k];
+    g.fillStyle = rgb(C(base, 0, .15), 1); g.fillRect(x0, y0, ww, hh);
+    if (k === 0) { g.fillStyle = 'rgba(0,0,0,.12)'; for (let x = x0; x < x1; x += ww / 16) g.fillRect(x, y0, 1.4, hh); g.fillStyle = rgb(C([148, 158, 152], 0, .1), 1); g.fillRect(x0 + ww * .1, y0 + hh * .16, ww * .42, hh * .8); g.strokeStyle = 'rgba(40,46,46,.5)'; g.lineWidth = 1.3; g.strokeRect(x0 + ww * .1, y0 + hh * .16, ww * .21, hh * .8); g.strokeRect(x0 + ww * .31, y0 + hh * .16, ww * .21, hh * .8); }
+    if (k === 1 || k === 3) {
+      const n = k === 1 ? 14 : 30; for (let i = 0; i < n; i++) { g.fillStyle = k === 1 ? rgb(C([[122, 92, 68], [148, 116, 88], [134, 108, 86]][(rnd() * 3) | 0], 0, .15), .8) : i & 1 ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.12)'; g.fillRect(x0 + ww * i / n, y0, ww / n - (k === 1 ? 1 : 0), hh); }
+      if (k === 3) for (let i = 0; i < 9; i++) { g.fillStyle = rgb(C([158, 88, 50], 0, 0), .2 + .2 * rnd()); g.fillRect(x0 + ww * rnd(), y0 + hh * (.5 * rnd()), 3, hh * (.15 + .35 * rnd())); }
+      g.fillStyle = rgb(C(k === 1 ? [92, 70, 54] : [104, 116, 118], 0, .1), 1); g.fillRect(x0 + ww * .12, y0 + hh * .26, ww * .24, hh * .74); g.strokeStyle = 'rgba(30,24,20,.55)'; g.lineWidth = 1.4; g.strokeRect(x0 + ww * .12, y0 + hh * .26, ww * .24, hh * .74); g.beginPath(); g.moveTo(x0 + ww * .12, y0 + hh); g.lineTo(x0 + ww * .36, y0 + hh * .26); g.stroke();
+      const wx = x0 + ww * .52, wy = y0 + hh * .28; g.fillStyle = rgb(C([224, 220, 206], .2, .5), 1); g.fillRect(wx - 2, wy - 2, ww * .28 + 4, hh * .26 + 4); g.fillStyle = rgb(C([70, 88, 106], .2, .4), 1); g.fillRect(wx, wy, ww * .28, hh * .26); g.fillStyle = rgb(C([168, 192, 214], .3, .7), .55); g.beginPath(); g.moveTo(wx + ww * .03, wy); g.lineTo(wx + ww * .13, wy); g.lineTo(wx + ww * .05, wy + hh * .26); g.lineTo(wx, wy + hh * .26); g.lineTo(wx, wy + hh * .1); g.closePath(); g.fill(); g.fillStyle = rgb(C([224, 220, 206], .2, .5), 1); g.fillRect(wx + ww * .135, wy, 2, hh * .26);
+    }
+    if (k === 2) {    
+      g.fillStyle = rgb(C([44, 34, 28], 0, 0), 1); g.fillRect(x0 + ww * .04, y0 + hh * .06, ww * .92, hh * .9);
+      const r = hh * .058; for (let y = h * .97 - r; y > y0 + hh * .26; y -= r * 1.75) for (let x = x0 + ww * .06 + r * (1 + rnd() * .5); x < x1 - ww * .06 - r * .6; x += r * 2) { g.fillStyle = rgb(C([[202, 166, 116], [184, 144, 98], [216, 188, 142], [160, 122, 86]][(rnd() * 4) | 0], .1, .3), 1); ell(g, x, y, r * (.8 + .2 * rnd()), r * .84); g.fill(); g.fillStyle = 'rgba(96,62,36,.35)'; ell(g, x, y, r * .34, r * .3); g.fill(); }
+      g.fillStyle = rgb(C([112, 88, 66], 0, .2), 1); for (const t of [0, .48, .96]) g.fillRect(x0 + ww * t, y0, ww * .045, hh);
+    }
+    g.fillStyle = 'rgba(12,18,34,.28)'; g.fillRect(x0, y0, ww, hh * .07);
+    const L = w * .04, Rr = w * .96, ya = h * .13, yb = h * .2;    
+    g.fillStyle = rgb(C(rf, 0, .6), 1); g.beginPath(); g.moveTo(L, yb + h * .06); g.lineTo(L, yb); g.lineTo(Rr, ya); g.lineTo(Rr, ya + h * .06 + h * .05); g.closePath(); g.fill(); g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.moveTo(L, yb + h * .06); g.lineTo(L, yb + h * .04); g.lineTo(Rr, ya + h * .085); g.lineTo(Rr, ya + h * .11); g.closePath(); g.fill();
+    if (se.snow) for (const [t, col] of [[1, rgb(C([176, 194, 226], -.5, 0, .4), 1)], [.6, rgb(C([248, 250, 254], 0, 1, .5), 1)]]) { g.fillStyle = col; g.beginPath(); g.moveTo(L, yb); g.quadraticCurveTo(L, yb - h * .08, L + w * .1, yb - h * .1); g.quadraticCurveTo(w * .5, h * .02, Rr - w * .05, ya - h * .09); g.quadraticCurveTo(Rr, ya - h * .07, Rr, ya + h * .02 * t); for (let i = 1; i <= 10; i++) g.lineTo(Rr + (L - Rr) * i / 10, ya + (yb - ya) * i / 10 - h * .045 * (1 - t) + h * .03 * t * (.4 + Math.sin(i * 1.9 + v))); g.closePath(); g.fill(); }
+    if (k === 1 || (k === 3 && v > 4)) ivy(g, w, h, rnd, C, se, x0 + ww * .7, x1, y0, hh * .8);
+    speck(g, w, h, rnd, 60); grounding(g, w, h, .3);
+    if (se.snow) { g.fillStyle = rgb(C([238, 243, 251], 0, .8, .5), 1); g.beginPath(); g.moveTo(0, h); for (let i = 0; i <= 14; i++) { const t = i / 14; g.lineTo(w * t, h - h * .1 * Math.sin(Math.PI * t) * (.6 + .4 * Math.sin(i * 2.1 + v))); } g.lineTo(w, h); g.closePath(); g.fill(); }
+  }
+   
+  function pBike(g, w, h, rnd, C, v) {
+    const fcol = [[188, 62, 54], [58, 116, 170], [236, 178, 60], [96, 148, 110], [214, 214, 206], [150, 96, 150]][v], kid = v === 2 || v === 5, sport = v === 1, r = h * (kid ? .22 : .3), xa = w * (kid ? .3 : .24), xb = w * (kid ? .72 : .77), yh = h - r;
+    const fc = rgb(C(fcol, 0, .4, .2), 1), dk = rgb(C([58, 58, 62], 0, .1), 1), sil = rgb(C([176, 180, 184], .2, .6), 1), sx = xa + (xb - xa) * .32, sy = h * (kid ? .46 : sport ? .3 : .36), hx = xb - w * .09, hy = h * (kid ? .4 : sport ? .3 : .3), bx = xa + (xb - xa) * .44, by = h - r * .9;
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const x of [xa, xb]) { g.strokeStyle = sil; g.lineWidth = Math.max(.5, h * .008); g.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 6 + v; g.moveTo(x + Math.cos(a) * r, yh + Math.sin(a) * r); g.lineTo(x - Math.cos(a) * r, yh - Math.sin(a) * r); } g.stroke(); g.strokeStyle = dk; g.lineWidth = Math.max(1.2, h * (sport ? .028 : .04)); g.beginPath(); g.arc(x, yh, r, 0, TAU); g.stroke(); if (!sport) { g.strokeStyle = sil; g.lineWidth = Math.max(1, h * .025); g.beginPath(); g.arc(x, yh, r * 1.12, Math.PI * 1.1, Math.PI * 1.85); g.stroke(); } }
+    g.strokeStyle = fc; g.lineWidth = Math.max(1.6, h * .055); g.beginPath(); g.moveTo(sx, sy); g.lineTo(bx, by); g.lineTo(xa, yh); g.lineTo(sx + (bx - sx) * .25, sy + (by - sy) * .25); g.moveTo(bx, by); if (sport) { g.lineTo(hx, hy + h * .08); g.lineTo(sx, sy + h * .06); } else g.quadraticCurveTo(hx - w * .1, by - h * .1, hx, hy + h * .08); g.moveTo(hx - w * .01, hy); g.lineTo(xb, yh); g.stroke();
+    g.fillStyle = dk; ell(g, sx - w * .01, sy - h * .02, w * .065, h * .028); g.fill(); g.strokeStyle = sil; g.lineWidth = Math.max(1.2, h * .03); g.beginPath(); g.moveTo(hx - w * .01, hy); g.lineTo(hx - w * .03, hy - h * .07); g.lineTo(hx - w * (sport ? -.05 : .09), hy - h * .08); g.stroke();
+    g.fillStyle = sil; ell(g, bx, by, h * .045, h * .045); g.fill();
+    if (v === 0 || v === 3 || v === 4) { g.fillStyle = rgb(C(v === 3 ? [150, 118, 82] : [120, 126, 130], .2, .4), .9); g.beginPath(); g.moveTo(hx + w * .01, hy - h * .04); g.lineTo(hx + w * .16, hy - h * .04); g.lineTo(hx + w * .135, hy + h * .15); g.lineTo(hx + w * .03, hy + h * .15); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,.25)'; for (let k = 1; k < 4; k++) g.fillRect(hx + w * .02, hy - h * .04 + h * .045 * k, w * .12, 1); }
+    if (v === 4) { g.fillStyle = rgb(C([92, 78, 62], 0, .3), 1); g.fillRect(xa - w * .09, sy - h * .06, w * .17, h * .18); }
+    g.strokeStyle = dk; g.lineWidth = Math.max(1, h * .02); g.beginPath(); g.moveTo(xa + r * .3, yh); g.lineTo(xa + r * .75, h); g.stroke();    
   }
   function pStuff(g, w, h, rnd, C, se) {    
     const t = (rnd() * 3) | 0;
@@ -488,13 +562,25 @@
       const seg = Math.floor(dM / 500), segKind = hash(seg, 17);
       const ub = R.urbNear || '', did = !!R.did;
        
-      const tr = (name, dm, Lm, Hm, nv, seed, painter, on, ctxC) => {
+       
+      const run = (s, per, sd, p, a, b) => { const i = Math.floor(s / per); if (hash(i, sd) > p) return 0; const L = a + (b - a) * hash(i, sd + 1), q = s - i * per - (per - L) * hash(i, sd + 2); return q >= 0 && q < L ? i * 2 + 1 : 0; };    
+      const tr = (name, dm, Lm, Hm, nv, seed, painter, on, kinds, ctxC) => {
         const yb = yOf(dm), hpx = Hm * pxm(dm) * K, asp = Lm / (Hm * K), [lo, hi] = range(dm, 400), dk = nt > .5 && dm >= 6.5, Cx = ctxC || (dk ? Cd : C);
         for (let i = Math.floor(lo / Lm); i <= Math.ceil(hi / Lm); i++) {
-          const sM = (i + .5) * Lm; if (on && !on(sM)) continue;
+          const sM = (i + .5) * Lm, id = on ? on(sM) : true; if (!id) continue;
           const x = mapX(sM, dm), wpx = hpx * asp; if (x < -wpx || x > W + wpx) continue;
-          const sp_ = spr(R, name + (dk ? 'd' : ''), (hash(i, seed) * nv) | 0, hpx, asp, (g, w, h, rnd) => painter(g, w, h, rnd, Cx, se));
-          if (sp_) P.put(c, sp_, x, yb + 1, hpx, false);
+          const v = (hash(i, seed) * nv) | 0, e = { v, l: false, r: false, kind: 0 }; let hs = 1;
+          if (typeof id === 'number') { e.l = on(sM - fwd * Lm) !== id; e.r = on(sM + fwd * Lm) !== id; e.kind = kinds ? (hash(id, seed + 3) * kinds) | 0 : 0; hs = .84 + .3 * hash(id, seed + 4); }
+          const sp_ = spr(R, name + (dk ? 'd' : ''), v + nv * ((e.l ? 1 : 0) + (e.r ? 2 : 0) + 4 * e.kind), hpx, asp, (g, w, h, rnd) => painter(g, w, h, rnd, Cx, se, e));
+          if (sp_) c.drawImage(sp_, x - wpx / 2, yb + 1 - hpx * hs, wpx + 1, hpx * hs);    
+        }
+      };
+       
+      const single = (name, dm, per, Hm, asp, nv, seed, p, painter) => {
+        const yb = yOf(dm), hh = Hm * pxm(dm) * K, [lo, hi] = range(dm, hh * asp), dk = nt > .5 && dm >= 6.5;
+        for (let i = Math.floor(lo / per); i <= Math.ceil(hi / per); i++) {
+          if (hash(i, seed) > p) continue; const x = mapX((i + .2 + .6 * hash(i, seed + 1)) * per, dm), v = (hash(i, seed + 2) * nv) | 0; if (x < -hh * asp || x > W + hh * asp) continue;
+          const sp_ = spr(R, name + (dk ? 'd' : ''), v, hh, asp, (g, w, h, rnd) => painter(g, w, h, rnd, dk ? Cd : C, se, v)); if (sp_) P.put(c, sp_, x, yb + 2, hh * (.85 + .3 * hash(i, seed + 3)), hash(i, seed + 4) < .5);
         }
       };
       const Cdirt = (col, nx, up, keep) => mix(C(col, nx, up, keep), [96, 92, 94], .4);
@@ -580,32 +666,38 @@
           const dm = 9.6, yb = yOf(dm), pm = pxm(dm) * K, [lo, hi] = range(dm, 300);
           for (let k = Math.floor(lo / 170); k <= Math.ceil(hi / 170); k++) {
             if (hash(k, 153) < .5) continue; const x = mapX(k * 170 + 60 * hash(k, 154), dm); if (x < -3 * pm || x > W + 3 * pm) continue;
-            c.fillStyle = rgb(lit([84, 84, 88], .3), 1); for (const dx of [-1.5, 1.5]) c.fillRect(x + dx * pm - .08 * pm, yb - 4.6 * pm, .16 * pm, 4.6 * pm);
-            c.fillStyle = rgb(lit([132, 128, 122], .4), 1); c.fillRect(x - 1.8 * pm, yb - 4.6 * pm, 3.6 * pm, 1.8 * pm);
-            c.fillStyle = rgb(lit([86, 84, 82], .3), 1); c.fillRect(x - 1.8 * pm, yb - 4.6 * pm, 3.6 * pm, .12 * pm); c.fillRect(x - 1.8 * pm, yb - 2.92 * pm, 3.6 * pm, .12 * pm);
-            c.fillStyle = rgb(lit([150, 90, 54], .2), .35); c.fillRect(x - 1.2 * pm, yb - 4.4 * pm, .2 * pm, 1.2 * pm);
+            c.fillStyle = rgb(lit([84, 84, 88], .3), 1); for (const dx of [-1.5, 1.5]) c.fillRect(x + dx * pm * .8 - .07 * pm, yb - 4.4 * pm, .14 * pm, 4.4 * pm);
+            const bx = x - 1.5 * pm, by = yb - 4.4 * pm, bw = 3 * pm, bh = 1.4 * pm;    
+            c.fillStyle = rgb(lit(hash(k, 163) < .5 ? [150, 152, 148] : [138, 146, 152], .4), 1); c.fillRect(bx, by, bw, bh);
+            c.fillStyle = rgb(lit([92, 94, 94], .3), .45); for (let q = 1; q < 5; q++) c.fillRect(bx + bw * q / 5, by, 1.5, bh); 
+            c.fillStyle = rgb(lit([104, 100, 94], .3), 1); for (const q of [.06, .47, .88]) c.fillRect(bx, by + bh * q, bw, .09 * pm); for (const q of [.12, .5, .84]) c.fillRect(bx + bw * q, by - .06 * pm, .08 * pm, bh + .12 * pm);
+            c.fillStyle = rgb(lit([152, 96, 60], .2), .4); for (let q = 0; q < 4; q++) c.fillRect(bx + bw * hash(k * 4 + q, 164), by + bh * .55, .05 * pm, bh * (.15 + .25 * hash(k * 4 + q, 165)));
+            if (sw) { c.fillStyle = rgb(lit([244, 247, 252], 1), 1); c.fillRect(bx - 2, by - .1 * pm, bw + 4, .12 * pm); }
           }
         };
-        const bikes = on => {
-          const dm = 5.5, [lo, hi] = range(dm, 100), yb = yOf(dm), hh = 1.0 * pxm(dm) * K;
-          for (let i = Math.floor(lo / 2.6); i <= Math.ceil(hi / 2.6); i++) {
-            const sM = (i + .5) * 2.6; if (hash(i, 155) > .22 || !on(sM)) continue;
-            const x = mapX(sM, dm); if (x < -hh * 2 || x > W + hh * 2) continue;
-            const sp_ = spr(R, 'bike' + (dk6 ? 'd' : ''), (hash(i, 156) * 4) | 0, hh, 1.5, (g, w, h, rnd) => pBike(g, w, h, rnd, dk6 ? Cd : C));
-            if (sp_) P.put(c, sp_, x, yb + 1, hh, hash(i, 157) < .5);
+        const bikes = on => {    
+          if (sw) return; const dm = 5.5, [lo, hi] = range(dm, 200), yb = yOf(dm), hh = .95 * pxm(dm) * K;
+          for (let i = Math.floor(lo / 40); i <= Math.ceil(hi / 40); i++) {
+            if (hash(i, 155) > .3) continue; const n = 1 + (hash(i, 158) * 3 | 0), s0 = (i + .15 + .6 * hash(i, 159)) * 40; if (!on(s0)) continue;
+            for (let q = 0; q < n; q++) {
+              const j = i * 5 + q, x = mapX(s0 + q * (.55 + .5 * hash(j, 160)), dm); if (x < -hh * 2 || x > W + hh * 2) continue;
+              const v = (hash(j, 156) * 6) | 0, sp_ = spr(R, 'bike' + (dk6 ? 'd' : ''), v, hh, 1.5, (g, w, h, rnd) => pBike(g, w, h, rnd, dk6 ? Cd : C, v));
+              if (sp_) P.put(c, sp_, x, yb + 1 + 3 * hash(j, 161), hh * (.92 + .14 * hash(j, 162)), hash(j, 157) < .5);
+            }
           }
         };
         const weeds = () => rowDraw(5.0, .9, 207, .3, [['grass', .8], ['daisy', 1]], 0);
-        const dirtySnow = Hm => { if (sw) bankRow(R, Cdirt, 4.6, 4.0, Hm, 317, yOf, mapX, range, pxm, 'bankd'); };
+        const dirtySnow = Hm => { if (sw) bankRow(R, Cdirt, 4.6, Hm, 317, yOf, mapX, range, pxm, 'bankd'); };
         if (ub === 'H' || ub === 'D') {
           road(); upole(); board();
-          const wall = s2 => { const q = sg(s2, 250); return q < .22 || q >= .93; }, mesh = s2 => { const q = sg(s2, 250); return q >= .22 && q < .8; }, snd = s2 => { const q = sg(s2, 250); return q >= .8 && q < .93; };
-          tr('conc', 6.0, 3.0, 1.2, 3, 611, pConc, wall); tr('sound', 5.8, 3.0, 2.0, 3, 613, pSound, snd); tr('tmesh', 6.6, 2.5, 1.9, 3, 615, pFence, mesh);
+           
+          const snd = s2 => run(s2, 260, 661, .28, 24, 60), wall = s2 => snd(s2) ? 0 : run(s2, 110, 664, .38, 9, 30), plank = s2 => snd(s2) || wall(s2) ? 0 : run(s2, 120, 667, .3, 6, 14), mesh = s2 => !snd(s2) && !wall(s2) && !plank(s2) && sg(s2, 250) < .6;
+          tr('tmesh', 6.6, 2.5, 1.5, 3, 615, pFence, mesh); tr('plank', 6.2, 2.4, 1.0, 4, 617, pPlank, plank); tr('conc', 6.0, 3.0, .85, 4, 611, pConc, wall); tr('sound', 5.8, 3.0, 1.5, 3, 613, pSound, snd);
           bikes(s2 => !snd(s2)); whitePosts(R, yOf, mapX, range, pxm, 6.2); weeds(); dirtySnow(.8);
         } else if (ub === 'F') {
           road(); upole();
-          const iron = s2 => sg(s2, 220) < .55;
-          tr('iron', 6.4, 2.5, 2.0, 3, 621, pIron, iron); tr('conc', 6.0, 3.0, 1.4, 3, 623, pConc, s2 => !iron(s2));
+          const iron = s2 => run(s2, 130, 671, .5, 25, 70), wall = s2 => iron(s2) ? 0 : run(s2, 100, 674, .4, 9, 36);
+          tr('iron', 6.4, 2.5, 1.1, 3, 621, pIron, iron); tr('conc', 6.0, 3.0, .85, 4, 623, pConc, wall); tr('tmesh', 6.6, 2.5, 1.3, 3, 625, pFence, s2 => !iron(s2) && !wall(s2) && sg(s2, 180) < .5);
           { const dm = 8.0, [lo, hi] = range(dm, 160), yb = yOf(dm), hh = 1.2 * pxm(dm) * K;
             for (let i = Math.floor(lo / 6.5); i <= Math.ceil(hi / 6.5); i++) { if (hash(i, 161) > .4) continue; const x = mapX((i + .5) * 6.5, dm); if (x < -hh * 2 || x > W + hh * 2) continue; const sp_ = spr(R, 'stuff' + (dk6 ? 'd' : ''), (hash(i, 162) * 4) | 0, hh, 1.3, (g, w, h, rnd) => pStuff(g, w, h, rnd, dk6 ? Cd : C, se)); if (sp_) P.put(c, sp_, x, yb + 1, hh, false); } }
           if (hash(Math.floor(dM / 400), 151) < .14) {    
@@ -616,14 +708,14 @@
           weeds(); dirtySnow(.7);
         } else if (ub === 'L') {
           rowDraw(9.2, .9, 203, .35, undefined, 1);
-          const gard = s2 => sg(s2, 320) < .25, hedge = s2 => { const q = sg(s2, 300); return q >= .25 && q < .6; }, shed = s2 => { const q = sg(s2, 260); return q >= .8 && !gard(s2); };
+          const gard = s2 => sg(s2, 320) < .25, hedge = s2 => run(s2, 75, 681, .42, 7, 24), plank = s2 => hedge(s2) ? 0 : run(s2, 95, 684, .3, 5, 13);
           if (!sw) { const [lo2, hi2] = range(7.6, 40); rowDraw(8.0, .5, 231, .9, [['grass', .5], ['tall', 1]], 1, gard); rowDraw(7.0, .5, 233, .9, [['grass', .6], ['daisy', 1]], 1, gard); }
-          tr('shed', 7.4, 3.0, 2.2, 3, 631, pShed, shed); fenceRow(R, nt > .5 ? Cd : C, yOf, mapX, range, pxm, hash(Math.floor(dM / 500), 17), nt > .5 ? 'd' : '');
-          tr('hedge', 6.2, 2.0, 1.15, 3, 633, pHedge, hedge);
+          fenceRow(R, nt > .5 ? Cd : C, yOf, mapX, range, pxm, hash(Math.floor(dM / 500), 17), nt > .5 ? 'd' : '');    
+          single('hut', 7.2, 24, 1.9, 1.45, 10, 631, .3, pHut); tr('plank', 6.6, 2.4, 1.0, 4, 635, pPlank, plank); tr('hedge', 6.2, 2.0, 1.0, 3, 633, pHedge, hedge, 2);
           rowDraw(5.3, .6, 207, .6, undefined, 0); whitePosts(R, yOf, mapX, range, pxm, 6.2); dirtySnow(.6);
         } else if (ub === 'K' || ub === 'P') {
           rowDraw(9.2, .8, 203, .6, undefined, 1);
-          tr('hedge', 6.4, 2.0, 1.15, 3, 641, pHedge, null); tr('fence', 7.4, 2.5, .9, 3, 643, pFence, s2 => sg(s2, 200) < .5);
+          tr('hedge', 6.4, 2.0, 1.0, 3, 641, pHedge, s2 => run(s2, 60, 691, .6, 10, 32), 2); tr('fence', 7.4, 2.5, .9, 3, 643, pFence, s2 => sg(s2, 200) < .5);
           rowDraw(5.3, .6, 207, .8, undefined, 1); whitePosts(R, yOf, mapX, range, pxm, 6.2); dirtySnow(.6);
         } else {    
           rowDraw(9.2, .8, 203, .6, undefined, 0);
@@ -632,9 +724,9 @@
         }
       } else if (sw) {
         rowDraw(12, 2.0, 201, .5); rowDraw(9.2, 1.6, 203, .55);
-        bankRow(R, C, 7.6, 4.0, 1.3, 311, yOf, mapX, range, pxm);
+        bankRow(R, C, 7.6, 1.3, 311, yOf, mapX, range, pxm);
         whitePosts(R, yOf, mapX, range, pxm, 6.2);
-        bankRow(R, C, 4.9, 4.0, 1.0, 313, yOf, mapX, range, pxm);
+        bankRow(R, C, 4.9, 1.0, 313, yOf, mapX, range, pxm);
       } else {
         rowDraw(12, 1.0, 201, .9); rowDraw(9.2, .8, 203, .95);
         if (town) fenceRow(R, nt > .5 ? Cd : C, yOf, mapX, range, pxm, segKind, nt > .5 ? 'd' : '');
@@ -653,15 +745,34 @@
     }
     c.restore();
   }
-  function bankRow(R, C, dm, Lm, Hm, seed, yOf, mapX, range, pxm, nm) {    
-    const { c, W } = R, se = R.se, yb = yOf(dm), hpx = Hm * pxm(dm) * K, asp = Lm / (Hm * K), [lo, hi] = range(dm, 400);
-    for (let i = Math.floor(lo / Lm); i <= Math.ceil(hi / Lm); i++) {
-      const x = mapX((i + .5) * Lm, dm), vr = (hash(i, seed) * 6) | 0, wpx = hpx * asp;
-      if (x < -wpx || x > W + wpx) continue;
-      const sp_ = spr(R, nm || 'bank', vr, hpx, asp, (g, w, h, rnd) => pSnowBank(g, w, h, rnd, C));
-      const u = i * Lm / 80, a = Math.floor(u), q = u - a, sq = q * q * (3 - 2 * q), hs = (.5 + .62 * (hash(a, seed + 7) * (1 - sq) + hash(a + 1, seed + 7) * sq)) * ({ 12: .7, 1: .95, 2: 1.1, 3: .8 }[se.m] || 1);    
-      if (sp_) { c.save(); c.translate(0, yb + 3); c.scale(1, hs); P.put(c, sp_, x, 0, hpx, hash(i, seed + 1) < .5); c.restore(); }
-      else { c.fillStyle = rgb(R.lit([236, 240, 248], 1), 1); c.fillRect(x - wpx / 2, yb - hpx * .5, wpx, hpx * .5 + 3); }
+   
+  const vn = (x, seed) => { const a = Math.floor(x), q = x - a, t = q * q * (3 - 2 * q); return hash(a, seed) * (1 - t) + hash(a + 1, seed) * t; };
+   
+   
+  function bankRow(R, C, dm, Hm, seed, yOf, mapX, range, pxm, nm) {
+    const { c, W } = R, se = R.se, yb = yOf(dm) + 3, pm = pxm(dm), hp = Hm * pm * K, mon = { 12: .8, 1: 1, 2: 1.12, 3: .85 }[se.m] || 1;    
+    const hAt = s => hp * mon * (.2 + .24 * vn(s / 23, seed) + .3 * vn(s / 3.7, seed + 1) + .2 * vn(s / 1.3, seed + 2) + .06 * vn(s / .45, seed + 3));
+    const st = .11, [lo, hi] = range(dm, 30), i0 = Math.floor(lo / st), n = Math.ceil(hi / st) - i0, xs = [], ys = [], cr = [];
+    for (let i = 0; i <= n; i++) { const s = (i0 + i) * st; xs.push(mapX(s, dm)); const h = hAt(s); ys.push(yb - h); cr.push(yb - h + hp * (.03 + .13 * vn(s / 1.7, seed + 4) * vn(s / 5, seed + 5)) + 1.5); }
+    const path = () => { c.beginPath(); c.moveTo(xs[0], yb); for (let i = 0; i <= n; i++) c.lineTo(xs[i], ys[i]); c.lineTo(xs[n], yb); c.closePath(); };
+    const fg = c.createLinearGradient(0, yb - hp * .95, 0, yb);
+    fg.addColorStop(0, rgb(C([222, 231, 246], -.2, .3, .4), 1)); fg.addColorStop(.55, rgb(C([198, 212, 236], -.5, 0, .3), 1)); fg.addColorStop(1, rgb(C([160, 180, 216], -.8, 0, .3), 1));
+    path(); c.fillStyle = fg; c.fill();
+    c.fillStyle = rgb(C([250, 251, 254], 0, 1, .5), 1); c.beginPath(); c.moveTo(xs[0], ys[0]); for (let i = 1; i <= n; i++) c.lineTo(xs[i], ys[i]); for (let i = n; i >= 0; i--) c.lineTo(xs[i], cr[i]); c.closePath(); c.fill();    
+    for (const [q, a] of [[.3, .5], [.62, .42]]) {    
+      c.fillStyle = rgb(C(q < .5 ? [172, 191, 226] : [150, 172, 212], -.7, 0, .3), a); c.beginPath(); c.moveTo(xs[0], yb);
+      const lo2 = []; for (let i = 0; i <= n; i++) { const s = (i0 + i) * st, hh = yb - ys[i], y = ys[i] + hh * (q + .22 * vn(s / 1.9, seed + 14 + q * 10) - .1), d = hh * .3 * Math.max(0, vn(s / 1.1, seed + 15 + q * 10) - .3); lo2.push(y + d); c.lineTo(xs[i], y); }
+      for (let i = n; i >= 0; i--) c.lineTo(xs[i], lo2[i]); c.closePath(); c.fill();
+    }
+    c.strokeStyle = rgb(C([134, 158, 202], -.8, 0, .3), .5); c.lineWidth = Math.max(1.2, hp * .014); c.beginPath();    
+    for (let i = 1; i <= n; i++) { const s = (i0 + i) * st, y = k => yb - hp * (.2 + .1 * vn((s - k * st) / 4, seed + 6)); if (vn(s / 2.6, seed + 7) < .5 || y(0) < cr[i] + 4) continue; c.moveTo(xs[i - 1], y(1)); c.lineTo(xs[i], y(0)); }
+    c.stroke();
+    const bh = .5 * pm * K, sp = .75, [l2, h2] = range(dm, bh * 2);
+    for (let i = Math.floor(l2 / sp); i <= Math.ceil(h2 / sp); i++) {
+      if (hash(i, seed + 8) > .62) continue;
+      const s = (i + hash(i, seed + 9)) * sp, h = hAt(s), v = (hash(i, seed + 10) * 10) | 0, grass = v >= 6 && v < 9, k = .6 + .6 * hash(i, seed + 11);
+      const sp_ = spr(R, (nm || 'bank') + 'bit', v, bh, 1.5, (g, w, hh, rnd) => pBankBit(g, w, hh, rnd, C, v));
+      if (sp_) P.put(c, sp_, mapX(s, dm), grass ? yb - h + 4 : yb - Math.max(0, h - bh * k * 1.05) * (.1 + .8 * hash(i, seed + 12)), bh * k, hash(i, seed + 13) < .5);
     }
   }
   function fenceRow(R, C, yOf, mapX, range, pxm, segKind, dk) {

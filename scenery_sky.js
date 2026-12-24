@@ -543,9 +543,9 @@
    
   const SHD = [];
   function cloudShade(c, x, y, rx, ry, a, snow, flip) {
-    const k = snow ? 1 : 0; let cv = SHD[k];
+    const k = snow === 'sky' ? 3 : snow === 'lit' ? 2 : snow ? 1 : 0; let cv = SHD[k];
     if (!cv) {
-      cv = SHD[k] = document.createElement('canvas'); cv.width = 256; cv.height = 96; const g = cv.getContext('2d'), col = snow ? [62, 92, 158] : [12, 30, 52];
+      cv = SHD[k] = document.createElement('canvas'); cv.width = 256; cv.height = 96; const g = cv.getContext('2d'), col = k === 3 ? [250, 251, 252] : k === 2 ? [226, 236, 176] : k ? [62, 92, 158] : [12, 30, 52];    
       for (let i = 0; i < 13; i++) { const u = (i + .5) / 13, r = 20 + 18 * Math.sin(u * Math.PI) + 8 * hash(i, 951), px = 34 + 188 * u, py = 48 + (hash(i, 952) - .5) * 26, gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, rgb(col, .42)); gr.addColorStop(.55, rgb(col, .26)); gr.addColorStop(1, rgb(col, 0)); g.fillStyle = gr; g.fillRect(px - r, py - r, r * 2, r * 2); }
     }
     c.globalAlpha = a; if (flip) { c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(cv, -rx, y - ry, rx * 2, ry * 2); c.restore(); } else c.drawImage(cv, x - rx, y - ry, rx * 2, ry * 2); c.globalAlpha = 1;

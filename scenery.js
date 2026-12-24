@@ -505,7 +505,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     let b = 0, n = 0; for (let a = -4; a <= 4; a += 2) for (let k = 0; k < 3; k++) { n++; const l = sc.land[nI(sc, i + a) * 14 + side * 7 + k]; if (l === 'b') b++; else if (l === 'r') b += .5; }
     return Math.min(.92, .1 + .6 * b / n + (XD && XD.did(nI(sc, i)) ? .24 : 0));
   };
-  const cutAt = (sc, i) => { i = nI(sc, i); const f = sc.flag[i]; if (f === 't' || f === 'b' || f === 'v') return 0; const D = sc.elev[i * 17] - sc.rail[i]; return D < 4 ? 0 : Math.min(CUT_MAX, 1.4 + (D - 4) * .42 + 1.6 * hash(i >> 2, 1420)); };    
+  const cutAt = (sc, i) => { i = nI(sc, i); const f = sc.flag[i]; if (f === 't' || f === 'b' || f === 'v') return 0; const D = sc.elev[i * 17] - sc.rail[i]; return D < 4 ? 0 : Math.min(2.8, 1 + (D - 4) * .16 + 1.1 * hash(i >> 2, 1420)); };    
   function draw(c0, W, H, t, o) {
     let c = c0;    
      
@@ -531,11 +531,11 @@ const TILE_MIN = { paddy: 30, wood: 22 };
 
      
     const moonA = L.moon && L.moon.alt > 0 ? clamp(L.moon.frac, 0, 1) * (.6 + .4 * Math.min(1, L.moon.alt * 3)) : 0;
-    const nTint = mix([17, 27, 52], [34, 52, 94], moonA);    
+    const nTint = mix([24, 37, 66], [38, 57, 100], moonA);    
      
     const wx = L.wx || { type: 0, veil: 0, shade: 0 }, warmA = L.sun && !wx.veil ? L.low * day * (.5 + .3 * clamp(-Math.cos(L.sun.da) + .4, 0, 1)) : 0;
     const dayCol = col => { let r = col[0], g = col[1], b = col[2]; if (wx.veil) { const m = (r + g + b) / 3 * .97; r += (m - r) * .16; g += (m - g) * .16; b += (m + 6 - b) * .16; } if (warmA > .01) { r += (Math.min(255, r * 1.1 + 8) - r) * warmA; g += (g * .93 - g) * warmA; b += (b * .68 - b) * warmA; } return [r, g, b]; };
-    const lit = (col, keep = 0) => tri(day, mix(col, nTint, .8 - keep * .25 - moonA * (.07 + .12 * keep)), mix(col, [84, 70, 122], .46), dayCol(col));
+    const lit = (col, keep = 0) => tri(day, mix(col, nTint, .7 - keep * .2 - moonA * (.05 + .1 * keep)), mix(col, [84, 70, 122], .46), dayCol(col));
     const side = (o.win === 0) !== (t.dir === 1) ? 0 : 1;           
     const fwd = (o.win === 0 ? 1 : -1) * (t.dir ? -1 : 1);             
     const pos = clamp(t.d / sc.step, 0, sc.n - 1.001), i0 = Math.floor(pos), fr = pos - i0;
@@ -556,9 +556,17 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     const elevE = (i, j) => sc.elev[ci(i) * 17 + 1 + side * 8 + j];
      
     const es = sc.es || (sc.es = {}), elevFar = (i, j) => { const a = ci(i), q = (a * 8 + j) * 2 + side; let v = es[q]; if (v !== undefined) return v; const r = j === 3 ? 3 : j === 4 ? 7 : 9; let t = 0, w = 0; for (let d = -r; d <= r; d++) { const u = r + 1 - Math.abs(d); t += u * elevE(a + d, j); w += u; } v = t / w; if (elevE(a, j) <= 0) v = Math.min(v, elevE(a, j)); return es[q] = v; };
+    
+
+    const gc_ = sc.gentle || (sc.gentle = {}), GE = [0, .087, .212, .424, .85, 2];
+    const gentle = (i, km) => {
+      const a = ci(i), q = a * 2 + side; let G = gc_[q];
+      if (!G) { G = gc_[q] = [Math.min(sc.elev[a * 17], sc.rail[a] + 1)]; for (let k = 0; k < 5; k++) { const l = sc.land[a * 14 + side * 7 + k]; G.push(G[k] + (k === 4 ? 1 : l === 'p' || l === 'l' || l === 'S' ? .008 : l === 'b' ? .055 : l === 'f' ? .07 : l === 'w' ? [.13, .3, .5, .8][k] : [.07, .11, .15, .2][k]) * (GE[k + 1] - GE[k]) * 1000); } }
+      let k = 0; while (k < 4 && km > GE[k + 1]) k++; return G[k] + (G[k + 1] - G[k]) * (km - GE[k]) / (GE[k + 1] - GE[k]);
+    };
     const elevAt = (i, km) => {                                       
       const E = sc.E; let a = 0, za = sc.elev[ci(i) * 17], j = 0;
-      for (; j < E.length; j++) { const zb = j >= 3 && j <= 5 ? elevFar(i, j) : elevE(i, j); if (km <= E[j]) return za + (zb - za) * (km - a) / (E[j] - a); a = E[j]; za = zb; }
+      for (; j < E.length; j++) { const zb = j >= 3 && j <= 5 ? elevFar(i, j) : elevE(i, j); if (km <= E[j]) return Math.min(za + (zb - za) * (km - a) / (E[j] - a), km < 2 ? gentle(i, km) : 1e9); a = E[j]; za = zb; }
       return za;
     };
     const px = (i, km) => W / 2 + fwd * f * (i - pos) * sc.step / km;    
@@ -714,7 +722,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
       }
       if (clipped && shadeA > .02 && P.cloudShade && xs.length > 1) for (let q = 0; q < xs.length; q += 1) {    
         const id = is[q]; if (hash(id, 960 + j) > [.1, .13, .16][j - 5] || (q && is[q - 1] === id)) continue; const hh = hz - ys[q]; if (hh < 8) continue;
-        P.cloudShade(c, xs[q], ys[q] + hh * (.3 + .45 * hash(id, 963)), f * (.5 + .8 * hash(id, 961)) / Math.max(3, km * .6), Math.min(hh * .5, 6 + hh * .28), shadeA * (1 - h1) * .7, se.snow, hash(id, 962) < .5);
+        P.cloudShade(c, xs[q], ys[q] + hh * (.3 + .45 * hash(id, 963)), f * (.5 + .8 * hash(id, 961)) / Math.max(3, km * .6), Math.min(hh * .5, 6 + hh * .28), shadeA * (1 - h1) * (se.snow ? .35 : .7), se.snow, hash(id, 962) < .5);
       }
       if (clipped) c.restore();
       }    
@@ -820,13 +828,15 @@ const TILE_MIN = { paddy: 30, wood: 22 };
         if (cls === 'l' && k >= 1) {    
           if (Math.abs(elevAt(i, dF) - elevAt(i, dN)) > 5 + 6 * (dF - dN)) { cls = ''; for (let q = 1; q < 9 && !cls; q++) for (const w of [i - q, i + q]) { const l = land(w, k); if (!cls && l !== 'l' && l !== 'S') cls = l; } cls = cls || 'w'; }
         }
+        if (cls === 'p' && k >= 3 && Math.abs(elevAt(i, dF) - elevAt(i, dN)) > 4 + 12 * (dF - dN)) cls = 'g';    
         const iced = cls === 'l' && se.snow && k <= 5 && (o.month === 1 || o.month === 2); if (iced) cls = 'g';    
         const ub = cls === 'b' && urbAt && !o.lite ? urbAt(i, k) : '';    
         const paved = ub === 'H' || ub === 'D' || ub === 'F';
         const xaF = px(i - .5, dF), xbF = px(i + .5, dF), xaN = px(i - .5, dN), xbN = px(i + .5, dN);
         if (Math.max(xaF, xbF, xaN, xbN) < -2 - XL || Math.min(xaF, xbF, xaN, xbN) > W + 2 + XL) continue;
         const water = cls === 'S' || cls === 'l';
-        const zz = (ii, d) => { const z = (elevAt(Math.floor(ii), d) + elevAt(Math.ceil(ii), d)) / 2; if (water) return Math.min(z, cls === 'S' ? 0 : z); if (k >= 3 && z > 6) for (let q = 0; q < 4; q++) if (land(Math.floor(ii) - q, k) === 'S' || land(Math.ceil(ii) + q, k) === 'S') return Math.min(z, 6 + 28 * q); return z; };    
+        const zz = (ii, d) => { const z = (elevAt(Math.floor(ii), d) + elevAt(Math.ceil(ii), d)) / 2; if (water) return cls === 'S' ? Math.min(z, 0) : Math.min(elevAt(Math.floor(ii), d), elevAt(Math.ceil(ii), d));    
+          if (k >= 3 && z > 6) for (let q = 0; q < 4; q++) if (land(Math.floor(ii) - q, k) === 'S' || land(Math.ceil(ii) + q, k) === 'S') return Math.min(z, 6 + 28 * q); return z; };    
         const zaF = zz(i - .5, dF), zbF = zz(i + .5, dF);
         let zaN = zz(i - .5, dN), zbN = zz(i + .5, dN);
          
@@ -836,6 +846,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
         if (CL) { cy0 = Math.min(cy0, ya, yb, yaN, ybN) - 3; cy1 = Math.max(cy1, yaN + 3, ybN + 3, hz + 3, water ? py(0, dN) + 3 : 0); if (water) CL.timed = true; }    
         const fidx = cls === 'f' ? (hash(i >> 1, k) * FIELDS.length) | 0 : -1;    
         let col0 = ground(cls, se, i, k);
+        if (cls === 'w' && k <= 1 && !se.snow) col0 = mix(ground('G', se, i, k), col0, k ? .6 : .3);    
         if (!'fpwblsS'.includes(cls) && !se.snow && k <= 3) { const h = hash(i >> 1, k + 300); col0 = mix(col0, h < .33 ? [128, 164, 90] : h < .66 ? [176, 150, 104] : [192, 182, 114], .26 + .12 * hash(i, k + 310)); }    
         if (ub && ub !== 'L') {    
           col0 = paved ? (ub === 'F' ? (se.snow ? [204, 208, 214] : [138, 134, 128]) : se.snow ? [200, 204, 212] : [146, 148, 152]) : ub === 'P' ? (se.snow ? [226, 230, 236] : [178, 160, 122]) : ub === 'K' ? (se.snow ? se.grass : mix(se.grass, [90, 140, 70], .25)) : ground('g', se, i, k);
@@ -853,17 +864,17 @@ const TILE_MIN = { paddy: 30, wood: 22 };
            
           const lowK = L.low * day * (L.sun && L.sun.alt > 0 ? 1 : 0);
           if (lowK > .12 && k <= 5) {
-            const shd = hash(i, k + 250) < .3 || (hash(i >> 1, k + 255) < .22);    
-            const wk = Math.min(1, lowK * 1.2) * (1 - bk * .6);
-            if (se.snow) col = shd ? mix(col, [128, 142, 214], .13 * wk) : mix(col, [255, 200, 204], (.06 + .07 * hash(i, k + 256)) * wk);
-            else col = shd ? mix(col, [74, 66, 124], .32 * wk) : mix(col, [255, 170, 96], .3 * wk);
+             
+            const sm = .5 * hash(i, k + 250) + .25 * hash(i - 1, k + 250) + .25 * hash(i + 1, k + 250), shd = clamp((.5 - sm) * 2.4, 0, 1), wk = Math.min(1, lowK * 1.2) * (1 - bk * .6);
+            if (se.snow) col = mix(mix(col, [255, 200, 204], .09 * wk * (1 - shd)), [128, 142, 214], .11 * wk * shd);
+            else col = mix(mix(col, [255, 170, 96], .26 * wk * (1 - shd)), [74, 66, 124], .15 * wk * shd);
           }
            
           if (night > .45 && !se.snow) {
              
             const nw2 = clamp((night - .45) / .4, 0, 1), lm = (.3 * col0[0] + .59 * col0[1] + .11 * col0[2]) / 255;
             const v = (.75 + .5 * hash(i, k + 210)) * (cls === 'w' ? .78 : cls === 'b' ? .9 : 1) * (.8 + .4 * hash(i >> 1, k + 205)), e = 1 + (k >= 3 ? .35 : 0);
-            const nc = [(9 + 26 * lm) * v * e, (16 + 34 * lm) * v * e, (34 + 52 * lm) * v * e];
+            const nc = [(15 + 40 * lm) * v * e, (25 + 52 * lm) * v * e, (46 + 68 * lm) * v * e];
             col = mix(col, nc, nw2 * (1 - moonA * .6));
           } else if (night > .45 && se.snow) { const v = .84 + .3 * hash(i, k + 210) - (cls === 'w' ? .06 : 0); col = mix([col[0] * v, col[1] * v, col[2] * v], [60, 82, 150], .08 * night * (1 - moonA)); }
           if (cls === 'b' && night > .4) col = mix(col, se.snow ? [200, 186, 190] : [128, 100, 84], .12 * night);    
@@ -875,7 +886,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
         if (mirror) { colF = mix(col, mix(SK.bot, SK.top, .1), .55); colN = mix(col, mix(SK.bot, SK.top, k === 0 ? .55 : .3), .55); }
         const cf = air(colF, k >= 4 ? km : dF), cn = air(colN, k >= 4 ? km : Math.max(dN, km * .6));
         const moonSnow = se.snow && !!L.moon && L.moon.alt > 0 && L.moon.frac > .3;    
-        const pat = (!o.lite || k === 0) && !water && k <= 2 && (night < .7 || moonSnow || cls === 'b') && (k === 0 || Math.abs(xbF - xaF) >= 24);    
+        const pat = (!o.lite || k === 0) && !water && k <= 2 && (k === 0 || Math.abs(xbF - xaF) >= 24);    
         if (cls === 'S') c.fillStyle = rgb(wc(Math.sqrt(dF * dN)));
         else if (cls === 'l') c.fillStyle = rgb(air(lakeCol(.2 + .4 * (k === 0)), k >= 4 ? km : dF));    
         else if (k === 0 && !o.lite && !pat) { const gr = c.createLinearGradient(0, Math.min(ya, yb), 0, Math.max(yaN, ybN, Math.min(ya, yb) + 1)); gr.addColorStop(0, rgb(cf)); gr.addColorStop(1, rgb(cn)); c.fillStyle = gr; } else c.fillStyle = rgb(k <= 3 ? mix(cf, cn, .4) : cf);    
@@ -948,7 +959,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
             c.globalAlpha = 1;
           }
         };
-        if (pat && cls !== 'r' && cls !== 'o' && (night < .7 || moonSnow)) {    
+        if (pat && cls !== 'r' && cls !== 'o') {    
           const kd = se.snow ? 'snow' : cls === 'w' ? 'wood' : cls === 'p' ? 'paddy' : cls === 's' ? 'sand' : cls === 'f' ? cropKind(fidx, se) : ub === 'P' ? 'sand' : 'grass';
           if (!paved) texQuad(kd, (hash(i, k + 55) * (kd === 'grass' || kd === 'wood' ? 3 : 2)) | 0, 0, 1);
         }
@@ -1017,21 +1028,23 @@ const TILE_MIN = { paddy: 30, wood: 22 };
               cpt(0, 0); c.moveTo(X, Y); cpt(0, 1); c.lineTo(X, Y); cpt(1, 1); c.lineTo(X, Y); c.stroke();
             }
           }
-        } else if (pat && cls === 'w' && night < .7) {
+        } else if (pat && cls === 'w') {
            
           const sk = clamp(-sx, -1, 1) * .5, ns = [3, 2, 1][k], cu = u => u < 0 ? 0 : u > 1 ? 1 : u;
-          c.fillStyle = se.snow ? rgb(lit([104, 134, 200], 1), .3) : rgb(lit([14, 30, 20]), .36); c.beginPath();
-          for (let j = 0; j < ns; j++) {
-            const u0 = hash(i * 7 + j, k + 900) * .8, v0 = hash(i * 5 + j, k + 920) * .65, w = .08 + .1 * hash(i + j, k + 940), vl = .22 + .2 * hash(i * 3 + j, k + 960);
-            cpt(u0, v0); c.moveTo(X, Y); cpt(cu(u0 + w), v0); c.lineTo(X, Y); cpt(cu(u0 + w + sk * vl), v0 + vl); c.lineTo(X, Y); cpt(cu(u0 + sk * vl), v0 + vl); c.lineTo(X, Y); c.closePath();
+          if (!se.snow && day > .05) for (const e of [0, 1]) {    
+            const nb = land(i + (e ? 1 : -1), k); if (!'Gfgro'.includes(nb)) continue;
+            const u1 = e ? .45 : .55; cpt(e, .5); const x0 = X, y0 = Y; cpt(u1, .5); const gE = c.createLinearGradient(x0, y0, X, y0), ni = i + (e ? 1 : -1), hh = hash(ni >> 1, k + 300), nc = lit(nb === 'f' ? ground('f', se, ni, k) : mix(ground(nb === 'r' || nb === 'o' ? 'G' : nb, se, ni, k), hh < .33 ? [128, 164, 90] : hh < .66 ? [176, 150, 104] : [192, 182, 114], .26 + .12 * hash(ni, k + 310)));    
+            if (Math.abs(X - x0) < 3) continue;
+            gE.addColorStop(0, rgb(mix(nc, [255, 255, 220], .06), .92)); gE.addColorStop(.35, rgb(nc, .45)); gE.addColorStop(1, rgb(nc, 0)); c.fillStyle = gE; c.beginPath(); cpt(e, 0); c.moveTo(X, Y); cpt(u1, 0); c.lineTo(X, Y); cpt(u1, 1); c.lineTo(X, Y); cpt(e, 1); c.lineTo(X, Y); c.closePath(); c.fill();
           }
-          c.fill();
-          c.fillStyle = se.snow ? rgb(lit([244, 247, 252], 1), .4) : rgb(lit([150, 176, 96]), .3); c.beginPath();
-          for (let j = 0; j < (k === 0 ? ns : 1); j++) {
+          if (P.cloudShade) for (let j = 0; j < ns; j++) {    
+            const d = cpt(cu(.08 + .84 * hash(i * 7 + j, k + 900) + sk * .1), .12 + .75 * hash(i * 5 + j, k + 920)), rx = Math.min(W * .3, f * (7 + 9 * hash(i + j, k + 940)) / (d * 1000));
+            P.cloudShade(c, X, Y, rx, rx * .1 + 3, se.snow ? .4 : .5, se.snow, hash(i * 3 + j, k + 960) < .5);
+          }
+          if (!se.snow && P.cloudShade && day > .1) for (let j = 0; j < (k === 0 ? ns : 1); j++) {
             const d = cpt(.1 + .8 * hash(i * 3 + j, k + 980), .1 + .8 * hash(i * 9 + j, k + 990)), rx = Math.min(W * .09, f * (5 + 12 * hash(i + j, k + 995)) / (d * 1000));
-            c.moveTo(X + rx, Y); c.ellipse(X, Y, rx, rx * .14 + 1, 0, 0, 6.3);
+            P.cloudShade(c, X, Y, rx * 1.5, rx * .2 + 2, .3 * day, 'lit', hash(i + j, k + 997) < .5);    
           }
-          c.fill();
           if (se.snow && k <= 1) {    
             const nb = k === 0 ? 4 : 3, ph = hash(i, k + 1100) < .5 ? 1 : 0;
             {    
@@ -1163,7 +1176,26 @@ const TILE_MIN = { paddy: 30, wood: 22 };
           }
         }
         if (water) {
-          const wz = cls === 'S' ? 0 : (zaF + zbF) / 2, sea = cls === 'S';
+          const wz = cls === 'S' ? 0 : Math.min(zaF, zbF), sea = cls === 'S';
+          if (cls === 'l' && k <= 3) {    
+            const lF = land(i, k + 1), wF = 'Sl'.includes(lF), av = (a, d) => (elevAt(a - 1, d) + elevAt(a, d)) / 2, bA = py(av(i, dF), dF) - 1, bB = py(av(i + 1, dF), dF) - 1;
+            const bank = (cl, seed, x0, t0, b0, x1, t1, b1, up) => {    
+              if (b0 - t0 < 1 && b1 - t1 < 1) return;
+              const g0 = cl === 'w' ? mix(ground('G', se, i, k + 1), ground('w', se, i, k + 1), .5) : ground(cl === 'l' || cl === 'S' ? 'G' : cl, se, i, k + 1), sn = se.snow ? 1 : 0, gB = c.createLinearGradient(0, Math.min(t0, t1), 0, Math.max(b0, b1) + 2);
+              gB.addColorStop(0, rgb(air(lit(g0, sn), dF))); gB.addColorStop(1, rgb(air(lit(mix(g0, sn ? [150, 172, 212] : [40, 50, 34], up), sn), dF)));
+              c.fillStyle = gB; c.beginPath(); c.moveTo(x0, t0); c.lineTo(x1, t1); c.lineTo(x1, b1 + 1.5); c.lineTo(x0, b0 + 1.5); c.closePath(); c.fill();
+              const xl = Math.max(-20, Math.min(x0, x1)), xr = Math.min(W + 20, Math.max(x0, x1)), hm = Math.max(b0 - t0, b1 - t1); if (o.lite || hm < 5 || xr - xl < 6) return;
+              for (let p = 0; p < 2; p++) {    
+                c.strokeStyle = rgb(air(lit(sn ? (p ? [176, 150, 108] : [196, 208, 230]) : mix(g0, p ? [186, 196, 110] : [34, 48, 30], .42), sn), dF), .8); c.lineWidth = clamp(hm * .035, .8, 1.8); c.beginPath();
+                for (let q = 0, n = Math.min(sn && p ? 26 : 90, (xr - xl) / 7 | 0); q < n; q++) { const u = hash(i * 13 + q, seed + p), x = x0 + (x1 - x0) * u, v = hash(i * 17 + q, seed + 4 + p), y = (t0 + (t1 - t0) * u) * (1 - v) + (b0 + (b1 - b0) * u) * v, h = hm * (.1 + .13 * hash(q, seed + 8)); for (let z = -1; z < 2; z++) { c.moveTo(x, y); c.lineTo(x + z * h * .45, y - h * (z ? .75 : 1)); } }
+                c.stroke();
+              }
+            };
+            if (!wF) bank(lF, k + 1520, xaF, bA, ya, xbF, bB, yb, .5);
+            if (!'Sl'.includes(land(i - 1, k))) bank(land(i - 1, k), k + 1540, xaF, bA, ya, xaN, Math.min(yaN, py(av(i, dN), dN)), yaN, .4);
+            if (!'Sl'.includes(land(i + 1, k))) bank(land(i + 1, k), k + 1560, xbF, bB, yb, xbN, Math.min(ybN, py(av(i + 1, dN), dN)), ybN, .4);
+            if (CL) cy0 = Math.min(cy0, bA, bB) - 2;
+          }
           if (cls === 'l' && !o.lite && k <= 4 && Math.abs(xbF - xaF) > 3 && !se.snow) {
              
              
@@ -1175,7 +1207,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
               c.beginPath(); c.moveTo(xl0, y0); c.lineTo(xr0, y0); c.lineTo(pr[0], pr[1]); c.lineTo(pl[0], pl[1]); c.closePath(); c.fill();
               if (day > .1 && k <= 3) {
                 const dm2 = Math.sqrt(d0 * d1), cwid = Math.abs(xr0 - xl0);
-                if (calm) { c.fillStyle = rgb(mix(SK.bot, [255, 250, 244], .5), .13 * day); for (let j = 0; j < 2; j++) { const xx = xl0 + (xr0 - xl0) * hash(i * 7 + j + b * 3, k + 1800), ww = cwid * (.2 + .25 * hash(i * 5 + j + b, k + 1810)), yy = py(wz, dm2); c.beginPath(); c.ellipse(xx, yy + 1, ww, Math.max(1, f * 2.2 / (dm2 * 1000)), 0, 0, 6.3); c.fill(); } }
+                if (calm) { c.fillStyle = rgb(mix(SK.bot, [255, 250, 244], .5), .13 * day); for (let j = 0; j < 2; j++) { const xx = xl0 + (xr0 - xl0) * hash(i * 7 + j + b * 3, k + 1800), ww = cwid * (.2 + .25 * hash(i * 5 + j + b, k + 1810)), yy = py(wz, dm2); if (P.cloudShade) P.cloudShade(c, xx, yy + 1, ww * 1.4, Math.max(1.5, Math.min((y1 - y0) * .5, f * 2.2 / (dm2 * 1000))), .4 * day, 'sky', j === 1); } }
                 else { c.fillStyle = rgb(mix(SK.bot, [255, 255, 255], .5), .2 * day); for (let j = 0; j < 7; j++) { const dd = d0 * Math.pow(d1 / d0, hash(i * 13 + j + b * 5, k + 1820)), xx = px(i - .5 + hash(i * 9 + j + b, k + 1830), dd), ln = f * (4 + 12 * hash(i * 3 + j, k + 1840)) / (dd * 1000); c.fillRect(xx, py(wz, dd), Math.max(2, ln), 1); } }
               }
             }
@@ -1191,13 +1223,14 @@ const TILE_MIN = { paddy: 30, wood: 22 };
               if (nearL) { cpt(0, 1); c.moveTo(X, Y); for (let j = 1; j <= nj; j++) { cpt((j - .5) / nj, .74 - .26 * hash(i * 9 + j, k + 1410)); c.lineTo(X, Y); } cpt(1, 1); c.lineTo(X, Y); c.closePath(); }
               c.fill();
             } else if (farL && day > .1) {    
-              const fc2 = lFar === 'w' ? (se.autumn ? [120, 86, 40] : [34, 66, 50]) : ground(lFar, se, i, k + 1), n = Math.max(3, Math.round(Math.abs(xbF - xaF) / 6));
-              const rcol = mix(lit(fc2, se.snow ? 1 : 0), mix(SK.bot, SK.top, .3), lFar === 'w' ? .22 : .45), hN = Math.max(yaN, ybN);
-              for (let s2 = 0; s2 < n; s2++) {
-                const u = (s2 + .5) / n, x = xaF + (xbF - xaF) * u + (hash(i * 7 + s2, k + 1420) - .5) * 3, y0 = ya + (yb - ya) * u + 1, len = Math.min((hN - y0) * (.45 + .4 * hash(i * 5 + s2, k + 1430)), (hN - y0) * .8), wd = Math.max(2, Math.abs(xbF - xaF) / n * (.55 + .5 * hash(i * 3 + s2, k + 1440)));
-                if (len < 2) continue;
-                c.fillStyle = rgb(rcol, (.34 - .12 * hash(i * 11 + s2, k + 1450)) * day); c.fillRect(x - wd / 2, y0, wd, len);
-                c.fillStyle = rgb(rcol, .16 * day); c.fillRect(x - wd * .8, y0 + len * .55, wd * 1.6, len * .4);    
+              const fc2 = lFar === 'w' ? (se.autumn ? [120, 86, 40] : [34, 66, 50]) : ground(lFar, se, i, k + 1), hN = Math.max(yaN, ybN), yT = Math.min(ya, yb), len = Math.min(H * .34, (hN - yT) * .62);
+              const rcol = mix(lit(fc2), mix(SK.bot, SK.top, .3), lFar === 'w' ? .22 : .45), a0 = (lFar === 'w' ? .46 : .3) * day;
+              if (len > 3) {
+                const g = c.createLinearGradient(0, yT, 0, yT + len); g.addColorStop(0, rgb(rcol, a0)); g.addColorStop(.45, rgb(rcol, a0 * .6)); g.addColorStop(1, rgb(rcol, 0));
+                const v = len / Math.max(1, hN - yT);
+                c.fillStyle = g; c.beginPath(); c.moveTo(xaF, ya); c.lineTo(xbF, yb); c.lineTo(xbF + (xbN - xbF) * v, yb + len); c.lineTo(xaF + (xaN - xaF) * v, ya + len); c.closePath(); c.fill();
+                c.fillStyle = rgb(mix(SK.bot, [255, 255, 255], .35), .3 * day); const nr = Math.min(9, 2 + Math.round(Math.abs(xbF - xaF) / 26));
+                c.beginPath(); for (let q = 0; q < nr; q++) { const u = hash(i * 7 + q, k + 1420), w2 = hash(i * 5 + q, k + 1430), y = ya + (yb - ya) * u + len * (.12 + .8 * w2 * w2 + .05 * hash(i + q, k + 1435)), ww = (10 + 46 * hash(i * 3 + q, k + 1440)) * (.4 + y / H), x = xaF + (xbF - xaF) * u; c.rect(x - ww / 2, y, ww, 1.2 + 1.6 * w2); } c.fill();
               }
             }
             {    
@@ -1282,9 +1315,9 @@ const TILE_MIN = { paddy: 30, wood: 22 };
             for (const pass of [0, 1]) {
               c.beginPath();
               for (let q = 0; q < n; q++) {
-                const h1 = hash(i * 61 + q + r * 17, k + 1810), h2 = hash(i * 67 + q + r * 19, k + 1820), u = (q + .5 + (h1 - .5) * .7) / n, x = xL + (xR - xL) * u, y = yL + (yR - yL) * u + sR * 3 * (h2 - .5), ht = Math.max(3, sR * (11 + 7 * h1)), w = cw * (.5 + .22 * h2), con = h2 < .52;
-                if (pass) { if (con) { c.moveTo(x, y - ht); c.lineTo(x + sgn * w * .72, y); c.lineTo(x + sgn * w * .06, y); } else { c.moveTo(x + sgn * w * .2 + w * .42, y - ht * .52); c.ellipse(x + sgn * w * .2, y - ht * .52, w * .42, ht * .3, 0, 0, TWO_PI); } }
-                else if (con) { c.moveTo(x, y - ht); c.lineTo(x + w * .72, y + 1); c.lineTo(x - w * .72, y + 1); } else { c.moveTo(x + w * .75, y - ht * .4); c.ellipse(x, y - ht * .4, w * .75, ht * .46, 0, 0, TWO_PI); }
+                const h1 = hash(i * 61 + q + r * 17, k + 1810), h2 = hash(i * 67 + q + r * 19, k + 1820), u = (q + .5 + (h1 - .5) * .7) / n, x = xL + (xR - xL) * u, y = yL + (yR - yL) * u + sR * 3 * (h2 - .5), ht = Math.max(3, sR * (11 + 7 * h1)), w = cw * (.5 + .22 * h2), con = h2 < .2 + .6 * hash(i >> 1, r + 1840), rx = ht * (.34 + .12 * h1), ry = ht * (.3 + .06 * h2);    
+                if (pass) { if (con) { c.moveTo(x, y - ht); c.lineTo(x + sgn * w * .72, y); c.lineTo(x + sgn * w * .06, y); } else { const X2 = x + sgn * rx * .28, Y2 = y - ry * 1.25; c.moveTo(X2 + rx * .58, Y2); c.ellipse(X2, Y2, rx * .58, ry * .5, 0, 0, TWO_PI); } }
+                else if (con) { c.moveTo(x, y - ht); c.lineTo(x + w * .72, y + 1); c.lineTo(x - w * .72, y + 1); } else { c.moveTo(x + rx, y - ry * .95); c.ellipse(x, y - ry * .95, rx, ry, 0, 0, TWO_PI); }
               }
               const t1 = .5 + .5 * hash(i >> 1, r + 1830), base = se.snow ? lit([74, 94, 90], .4) : se.autumn ? lit(mix([150, 104, 46], [58, 88, 54], t1)) : se.late ? lit(mix([116, 98, 70], [66, 84, 62], t1)) : mix(col, lit([30, 62, 42]), .42 + .2 * t1);
               c.fillStyle = pass ? rgb(air(mix(base, se.snow ? lit([226, 234, 244], 1) : lit(se.autumn ? [226, 164, 74] : [150, 186, 100]), se.snow ? .6 : .34), km), .75) : rgb(air(base, km)); c.fill();
@@ -1428,7 +1461,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
         for (let q = qA; q <= qB; q++) {
           if (hash(q, k + 970) > .6) continue; const ic = (q + .2 + .6 * hash(q, k + 975)) * cs, d0 = Math.sqrt(dN * dF) * (.85 + .35 * hash(q, k + 980)), Dz = Math.min(d0 * .3, (dF - dN) * .32), x = px(ic, d0), rx = f * (.2 + .3 * hash(q, k + 985)) / d0 * (k >= 5 ? 2 : 1);
           if (x + rx < -XL || x - rx > W + XL) continue; const ii = clamp(Math.round(ic), 0, sc.n - 1), y0 = py(elevAt(ii, d0 + Dz), d0 + Dz), y1 = py(elevAt(ii, d0 - Dz), d0 - Dz), ry = Math.abs(y1 - y0) / 2; if (ry < (k >= 4 ? 5 : 2)) continue;    
-          P.cloudShade(c, x, (y0 + y1) / 2 + ry * .35, rx, Math.max(3, ry * 1.1), Math.min(1, shadeA * 1.35), se.snow, hash(q, k + 990) < .5);
+          P.cloudShade(c, x, (y0 + y1) / 2 + ry * .35, rx, Math.max(3, ry * 1.1), Math.min(1, shadeA), se.snow, hash(q, k + 990) < .5);
         }
         c.restore();
       }
@@ -1454,7 +1487,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
 
     const cutHere = !o.lite && cutBank();
     if (labels.length && !cutHere) {
-      const fs = Math.round(clamp(H * .036, 12, 17)), fk = o.frame != null ? o.frame : (P.opts || {}).frame, gb = P.frameGlass && fk && fk !== 'none' ? P.frameGlass(fk, W, H) : null, gT = gb ? gb.y + fs + 5 : H * .07 + fs; let used = [];    
+      const fs = Math.round(clamp(H * .056, 14, 19)), fk = o.frame != null ? o.frame : (P.opts || {}).frame, gb = P.frameGlass && fk && fk !== 'none' ? P.frameGlass(fk, W, H) : null, gT = gb ? gb.y + fs + 5 : H * .07 + fs; let used = [];    
       for (const q of labels) {
         const x = W / 2 + f * Math.tan(q.rel), y = hz - f * q.tn * veOf(q.z); if (q.row == null || o.still) q.row = Math.max(gT, y - fs * 1.9);    
         q.row += (Math.max(gT, y - fs * 1.9) - q.row) * .02; const tall = q.tower && y - gT < fs; if (!tall && y - gT < 3) { q.full = false; continue; }    
@@ -1628,7 +1661,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
       }
       if (P.guideCaption && P.guideHere && W >= 300 && t.r.kind !== 'subway') {    
         const iG = Math.round(pos), look = () => { let nb = false; for (let q = -3; q <= 3; q++) if (sc.flag[ci(iG + q)] === 'b') nb = true; let sea = false; for (let k = 0; k < 6; k++) if (land(iG, k) === 'S') sea = true; const lk = XD && XD.lakes.find(l => l.side === side && t.d >= l.from && t.d <= l.to), g = H0 ? [H0.x / 111.32 / HZD.cos, H0.y / 111.32] : [o.lon, o.lat];
-          return g[0] ? P.guideHere({ lon: g[0], lat: g[1], flag: sc.flag[ci(iG)], near: nb, lake: lk ? lk.name : '', sea, blocked: viewBlocked(t, sc, side, XD, null), cur: P.guideNow(), peaks: labels.filter(q => !q.tower && !q.full && q.a > .5).sort((a, b) => b.tn - a.tn).map(q => q.n) }) : null; };
+          return g[0] ? P.guideHere({ lon: g[0], lat: g[1], wa, flag: sc.flag[ci(iG)], near: nb, lake: lk ? lk.name : '', sea, blocked: viewBlocked(t, sc, side, XD, null), cur: P.guideNow(), peaks: labels.filter(q => !q.tower && !q.full && q.a > .5).sort((a, b) => b.tn - a.tn).map(q => q.n) }) : null; };
         P.guideCaption(c, W, H, P.frameGlass && fr && fr !== 'none' ? P.frameGlass(fr, W, H) : null, look, t.r.id + side + t.dir, !!o.still, !guideOn || nearStop || !!(o.passing && P.near && P.near.pass > .3));
       }
       RL.glass(R);

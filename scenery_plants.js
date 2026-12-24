@@ -212,7 +212,7 @@
     g.fillStyle = bark; ribbon(g, [lp0, lp1, lp2], h * .021, h * .004);
     barkAlong(g, t => quad(lp0, lp1, lp2, t), h * .021, h * .005, h, 18, C.col([46, 34, 28], -.4, 0, .75), vi);
     const trunkX = y => quad(lp0, lp1, lp2, clamp(1 - y / h, 0, 1))[0];
-    const nbr = 32, u = Math.max(h * .019, 1.6), tufts = lists(7), puffs = lists(5), segs = [], lat = [], tw = [], knob = [];
+    const nbr = 42, u = Math.max(h * .019, 1.6), tufts = lists(7), puffs = lists(5), segs = [], lat = [], tw = [], knob = [];
     const dens = sea === 'S' ? .9 : late ? .5 : 1;
     const tuft = (x, y, s, tt, tier, sc) => {    
       if (RT() > dens) return;
@@ -229,14 +229,18 @@
       tc += (.86 / nbr) * (.45 + 1.1 * R()); const t = Math.min(.97, tc), y = h * (1 - t), s = R() < .5 ? -1 : 1, rel = 1 - t;
       const Lb = wmax * 1.25 * Math.pow(clamp((rel - .02) / .8, .05, 1), .85) * (.6 + .5 * R());
       if (Lb < h * .018) continue;
-      const x0 = trunkX(y), dy = Lb * (.27 - .55 * t + (R() - .5) * .14) + (bare ? 0 : 0), tier = t;
-      const p0 = [x0, y], p1 = [x0 + s * Lb * .55, y + Lb * (.03 + .08 * R())], p2 = [x0 + s * Lb, y + dy];
+      const x0 = trunkX(y), dy = Lb * (.36 - .68 * t + (R() - .5) * .36), tier = t;    
+      const p0 = [x0, y], p1 = [x0 + s * Lb * (.4 + .25 * R()), y + Lb * (.02 + .26 * R())], p2 = [x0 + s * Lb, y + dy];
       segs.push([p0, p1, p2]);
       const nTuft = Math.max(3, Math.round(Lb / (u * 1.0)));
       for (let k = 1; k <= nTuft; k++) {
         const tt = .15 + .85 * k / nTuft, q = quad(p0, p1, p2, tt);
         if (bare) { if (k % 2) knob.push(q[0], q[1], q[0] + (RT() - .5) * u * .5, q[1] + u * (.2 + .3 * RT())); continue; }
         tuft(q[0], q[1], s, tt, tier, k === nTuft ? 1.25 : 1);
+      }
+      for (let k = 0, m = Math.round(Lb / (u * (bare ? .55 : 1.1))); k < m; k++) {    
+        const t3 = .25 + .75 * Math.sqrt((k + RT()) / m), q3 = quad(p0, p1, p2, t3), l3 = Lb * (.1 + .2 * RT()) * (bare ? 1 : .7), a3 = RT() < .38 ? -.35 - .6 * RT() : .35 + .95 * RT();
+        const ex = q3[0] + s * Math.cos(a3) * l3, ey = q3[1] + Math.sin(a3) * l3; tw.push(q3[0], q3[1], ex, ey); if (bare && RT() < .6) { const mx = (q3[0] + ex) / 2, my = (q3[1] + ey) / 2; tw.push(mx, my, mx + s * l3 * .35, my + (RT() - .4) * l3 * .5); }
       }
       const nl = 1 + (Lb > h * .07 ? 1 : 0);
       for (let k = 0; k < nl; k++) {    
@@ -247,7 +251,9 @@
         for (let m = 1; m <= n2; m++) { const tt2 = m / n2, q = quad(q0, c, e, tt2); if (bare) { if (m & 1) knob.push(q[0], q[1], q[0] + (RT() - .5) * u * .4, q[1] + u * .35); continue; } tuft(q[0], q[1], sd, t2, tier, m === n2 ? 1.15 : .85); }
       }
     }
-    g.strokeStyle = bark; g.lineWidth = Math.max(.9, h * .0042); g.lineCap = 'round'; g.beginPath(); for (const s of segs) { g.moveTo(s[0][0], s[0][1]); g.quadraticCurveTo(s[1][0], s[1][1], s[2][0], s[2][1]); } g.stroke();
+    g.strokeStyle = C.col(bare ? [134, 108, 92] : [112, 88, 68], .1); g.lineWidth = Math.max(.6, h * .0015); g.lineCap = 'round'; g.beginPath(); for (let k = 0; k < tw.length; k += 4) { g.moveTo(tw[k], tw[k + 1]); g.lineTo(tw[k + 2], tw[k + 3]); } g.stroke();
+    g.strokeStyle = bark; g.lineWidth = Math.max(.9, h * .0046); g.beginPath(); for (const s of segs) { const a = quad(s[0], s[1], s[2], .25), b = quad(s[0], s[1], s[2], .5); g.moveTo(s[0][0], s[0][1]); g.quadraticCurveTo(a[0], a[1], b[0], b[1]); } g.stroke();    
+    g.lineWidth = Math.max(.8, h * .0026); g.beginPath(); for (const s of segs) { g.moveTo(s[0][0], s[0][1]); g.quadraticCurveTo(s[1][0], s[1][1], s[2][0], s[2][1]); } g.stroke();
     g.lineWidth = Math.max(.7, h * .0026); g.beginPath(); for (let k = 0; k < lat.length; k += 6) { g.moveTo(lat[k], lat[k + 1]); g.quadraticCurveTo(lat[k + 2], lat[k + 3], lat[k + 4], lat[k + 5]); } g.stroke();
     if (bare) { g.lineWidth = Math.max(1, h * .0045); g.beginPath(); for (let k = 0; k < knob.length; k += 4) { g.moveTo(knob[k], knob[k + 1]); g.lineTo(knob[k + 2], knob[k + 3]); } g.stroke(); return; }
     fSegL(g, pal, tufts, Math.max(.9, h * .0036));
@@ -301,11 +307,20 @@
     for (let d = 2; d <= maxD; d++) strokeDepth(d, Math.max(.9, h * (.026 - .0045 * d) * (bare ? 1 : 1)), bark);
     const winterSnow = C.se.snow;
     if (winterSnow) { g.strokeStyle = C.col([246, 248, 252], .8, 1, .9); g.lineWidth = Math.max(.7, h * .004); g.beginPath(); for (const L of T.limbs) { if (L.d < 1 || L.d > 3) continue; const p = L.pts.map(tf); g.moveTo(p[0][0], p[0][1] - h * .004); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1] - h * .004); } g.stroke(); }
+     
+    const low = [], RL = mkr(hstr('brl') + vi * 61), nLow = 3 + vi % 2;
+    for (let i = 0; i < nLow; i++) {
+      const s = (i + vi) & 1 ? 1 : -1, y = h * (.57 + .3 * (i + .7 * RL()) / nLow), L = Math.min(w * .4, h * (.09 + .11 * RL())), x0 = cx + (tl.pts[3][0] - cx) * .6, e = [x0 + s * L, y - L * (.1 + .6 * RL())], m = [x0 + s * L * .5, y - L * .05];
+      g.fillStyle = bark; ribbon(g, curve([x0, y + h * .008], m, e, 6), h * .015, h * .004); low.push(e);
+      g.strokeStyle = bark; g.lineWidth = Math.max(.7, h * .0028); g.beginPath();
+      for (let k = 0; k < 8; k++) { const q = quad([x0, y], m, e, .35 + .65 * k / 7), l = L * (.18 + .3 * RL()), a = -.2 - 1.1 * RL() + (k & 1 ? 1.3 : 0), ex = q[0] + s * Math.cos(a) * l, ey = q[1] + Math.sin(a) * l; g.moveTo(q[0], q[1]); g.lineTo(ex, ey); if (k > 2) low.push([ex, ey]); for (const z of [-.5, .4]) { const mx = q[0] + (ex - q[0]) * .55, my = q[1] + (ey - q[1]) * .55; g.moveTo(mx, my); g.lineTo(mx + s * Math.cos(a + z) * l * .5, my + Math.sin(a + z) * l * .5); } }
+      g.stroke();
+    }
     if (bare || sea === 'L') {  
       const fine = []; for (const t of T.terms) { const q = tf([t.x, t.y]); for (let i = 0; i < 4; i++) { const a = (R() - .5) * 2.4, l = h * (.03 + .04 * R()); fine.push(q[0], q[1], q[0] + Math.sin(a) * l, q[1] - Math.cos(a) * l * .9); } }
       g.strokeStyle = bark; g.lineWidth = Math.max(.6, h * .0024); g.beginPath(); for (let i = 0; i < fine.length; i += 4) { g.moveTo(fine[i], fine[i + 1]); g.lineTo(fine[i + 2], fine[i + 3]); } g.stroke(); if (bare) return;
     }
-    const ordered = T.terms.map(t => Object.assign({ q: tf([t.x, t.y]) }, t)).sort((a, b) => a.q[1] - b.q[1]), RcS = Rc * (k + kx) / 2;
+    const ordered = low.map(q => ({ q, d: 1, low: true })).concat(T.terms.map(t => Object.assign({ q: tf([t.x, t.y]) }, t))).sort((a, b) => a.q[1] - b.q[1]), RcS = Rc * (k + kx) / 2;
     const base = sea === 'S' ? [[74, 120, 54], [118, 168, 74], [178, 210, 104], [220, 236, 146]] : [[26, 66, 42], [52, 106, 58], [112, 164, 76], [172, 202, 100]];
     const dens = sea === 'L' ? .3 : sea === 'S' ? .38 : 1, leafSz = Math.max(1.2, h * .007) * (sea === 'S' ? 1.3 : sea === 'L' ? 1.6 : 1);
     let ci = 0;
@@ -314,18 +329,30 @@
       if (sea === 'A') { const hue = AUT[(R() * AUT.length) | 0], hue2 = mix(hue, AUT[(R() * AUT.length) | 0], .3); pal = PAL(C, mix(hue2, [56, 22, 20], .45), mix(hue2, [255, 238, 150], .4), 5); }
       else if (sea === 'L') { const hue = mix([176, 108, 48], [214, 150, 60], R()); pal = PAL(C, mix(hue, [60, 30, 20], .5), mix(hue, [255, 220, 140], .3), 5); }
       else pal = PAL(C, mix(base[0], base[1], R() * .4), mix(base[2], base[3], R() * .4), 5);
-      const rr = RcS * (.85 + .3 * R()) * (t.d === maxD ? 1 : .8);
+      const rr = t.low ? h * (.026 + .02 * RL()) : RcS * (.85 + .3 * R()) * (t.d === maxD ? 1 : .8);
       clump(g, C, t.q[0], t.q[1], rr, pal, ld, dens, mkr(hstr('brc') + vi * 977 + (ci++) * 131), leafSz);
     }
   }
 
+   
+  function fukiLeaf(g, x, y, rl, sy, rot, ph, ld, bc, col) {
+    const NN = 34;
+    g.save(); g.translate(x, y); g.rotate(rot); g.scale(1, sy);
+    const edge = a => { let d = a - PI / 2; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return rl * (1 + .05 * Math.sin(a * 5 + ph) + .03 * Math.sin(a * 11 + ph * 2)) * (1 - .8 * Math.exp(-d * d / .035)); };
+    const shape = () => { g.beginPath(); for (let j = 0; j <= NN; j++) { const a = PI / 2 + TAU * j / NN, r = edge(a); if (j) g.lineTo(Math.cos(a) * r, Math.sin(a) * r); else g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); };
+    g.fillStyle = col(mix(bc, [20, 50, 30], .45), -.4, 0, 1); g.save(); g.translate(0, rl * .07); shape(); g.fill(); g.restore();    
+    const gr = g.createLinearGradient(-ld * rl, rl * .5, ld * rl, -rl * .5); gr.addColorStop(0, col(mix(bc, [22, 58, 36], .35), -.5, 0, 1)); gr.addColorStop(.5, col(bc, 0, 0, 1)); gr.addColorStop(1, col(mix(bc, [184, 206, 110], .45), .8, 0, 1)); g.fillStyle = gr; shape(); g.fill();
+    g.lineCap = 'round'; g.strokeStyle = col(mix(bc, [206, 224, 150], .55), .6, 0, .75); g.lineWidth = Math.max(.6, rl * .035); g.beginPath();
+    for (let k = 0; k < 7; k++) { const a = -PI / 2 + (k - 3) * .72, e = edge(a) * .88, b = a + (k - 3) * .1, bx = Math.cos(b) * e * .5, by = Math.sin(b) * e * .5; g.moveTo(0, rl * .12); g.quadraticCurveTo(bx, by, Math.cos(a) * e, Math.sin(a) * e); if (rl > 14) for (const z of [-.28, .28]) { g.moveTo(bx, by); g.lineTo(Math.cos(a + z) * e * .85, Math.sin(a + z) * e * .85); } }
+    g.stroke(); g.restore();
+  }
    
   function paintTuft(g, w, h, C, R, kind, sub, sea, wood) {
     const ld = C.ld, se = C.se, m = se.m;
     const gp = wood ? [[30, 58, 38], [92, 126, 62]] : sea === 'S' ? [[72, 112, 46], [164, 200, 96]] : sea === 'A' ? [[104, 112, 52], [196, 182, 98]] : sea === 'L' ? [[108, 92, 58], [194, 172, 114]] : [[40, 82, 44], [140, 184, 86]];
     const pal = PAL(C, gp[0], gp[1], 6), Y = h;
     const blade = (ls, x, hb, lean, bw) => { const y0 = Y + 1; pTri(ls, x - bw, y0, x + bw, y0, x + lean, y0 - hb); };
-    const ground = () => { g.fillStyle = C.col(mix(gp[0], [30, 40, 30], .35), 0, 0, .55); g.beginPath(); g.ellipse(w / 2, Y - h * .02, w * .5, Math.max(1.5, h * .1), 0, 0, TAU); g.fill(); };
+    const ground = () => { const sc = mix(gp[0], [30, 40, 30], .35), ry = Math.max(1.5, h * .1); g.save(); g.translate(w / 2, Y - ry * .9); g.scale(w * .5 / ry, 1); const gr = g.createRadialGradient(0, 0, 0, 0, 0, ry); gr.addColorStop(0, C.col(sc, 0, 0, .5)); gr.addColorStop(.55, C.col(sc, 0, 0, .3)); gr.addColorStop(1, C.col(sc, 0, 0, 0)); g.fillStyle = gr; g.fillRect(-ry, -ry, 2 * ry, 2 * ry); g.restore(); };    
     const grass = (nb, hmax, ww) => {
       ground();
       for (let pass = 0; pass < 2; pass++) {
@@ -345,22 +372,25 @@
       }
     };
     const stem = (x0, y0, x1, y1, lw, col) => { g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + (x1 - x0) * .2, (y0 + y1) / 2, x1, y1); g.stroke(); };
-    if (kind === 'snow') {
-      const sw = C.col([248, 250, 253], .8, 1), sm = C.col([220, 230, 246], 0, 1), sb = C.col([164, 184, 222], -1, 1);
-      const prof = x => { const u = x / w; return h * (1 - (.28 * Math.pow(Math.sin(PI * clamp(u, 0, 1)), .35) + .66 * Math.pow(Math.sin(PI * clamp(u, 0, 1)), .75)) * (.88 + .12 * Math.sin(u * 17 + vS))); }, vS = R() * 6;
-       
-      const dry = lists(2), dc = [C.col([128, 104, 78], 0), C.col([150, 132, 100], 0)], nd = Math.round(5 + w / 18);
-      g.lineCap = 'round'; for (let i = 0; i < nd; i++) { const x = w * (.1 + .8 * R()), hb = h * (.35 + .5 * R()) * (wood ? .8 : 1), tx = x + (R() - .5) * hb * .6; stem(x, prof(x) + h * .1, tx, prof(x) - hb, Math.max(.7, h * .012), dc[i & 1]); if (R() < .6) { g.fillStyle = dc[0]; g.beginPath(); g.ellipse(tx, prof(x) - hb - h * .02, Math.max(.9, h * .014), Math.max(1.5, h * .045), 0, 0, TAU); g.fill(); } }
-      if (wood) { const ls = lists(3), gp3 = PAL(C, [36, 66, 44], [90, 130, 70], 3); for (let i = 0; i < 4; i++) { const x = w * (.2 + .6 * R()), y = prof(x) + h * .05, a = (R() - .5) * 2; ls[ti(R(), 3)].push(x + Math.sin(a) * h * .1, y - h * .08, h * .17, h * .04, a + 1.57 - 1.2); } fEll(g, gp3, ls); }
-      g.beginPath(); g.moveTo(0, Y + 1); for (let i = 0; i <= 28; i++) { const x = w * i / 28; g.lineTo(x, prof(x)); } g.lineTo(w, Y + 1); g.closePath(); g.fillStyle = sm; g.fill();
-       
-      g.save(); g.clip(); g.fillStyle = sb; g.globalAlpha = .55; g.beginPath(); g.ellipse(w / 2 - ld * w * .3, Y + h * .05, w * .62, h * .75, 0, 0, TAU); g.fill(); g.globalAlpha = 1;
-      g.fillStyle = sw; g.globalAlpha = .8; g.beginPath(); const i0 = ld > 0 ? 12 : 0, i1 = ld > 0 ? 28 : 16;
-      for (let i = i0; i <= i1; i++) { const x = w * i / 28; if (i === i0) g.moveTo(x, prof(x)); else g.lineTo(x, prof(x)); }
-      for (let i = i1; i >= i0; i--) { const x = w * i / 28; g.lineTo(x, prof(x) + h * (.06 + .22 * Math.sin(PI * (i - i0) / (i1 - i0)))); }
-      g.closePath(); g.fill(); g.restore();
-      g.strokeStyle = sw; g.lineWidth = Math.max(.8, h * .02); g.beginPath(); for (let i = 0; i <= 28; i++) { const x = w * i / 28; const px = ld > 0 ? x : w - x; if (i) g.lineTo(x, prof(x) - 0.5); else g.moveTo(x, prof(x) - .5); } g.globalAlpha = .6; g.stroke(); g.globalAlpha = 1;
-      { const m = g.createLinearGradient(0, h * .74, 0, h); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = m; g.fillRect(0, 0, w, h); g.restore(); }    
+    if (kind === 'snow') {    
+      const pk = .34 + .32 * R(), tw2 = R() < .6, am = .35 + .4 * R(), pk2 = clamp(pk + (.2 + .1 * R()) * (pk > .5 ? -1 : 1), .16, .84), wa = .17 + .09 * R(), wb = .13 + .06 * R(), vS = R() * 6, tall = .4 + .24 * R(), N = 36, ys = [];
+      const raw = u => (1 / (1 + Math.pow(Math.abs(u - pk) / wa, 3)) + (tw2 ? am * Math.exp(-Math.pow((u - pk2) / wb, 2)) : 0) + .3 * Math.sin(PI * u) * (1 + .3 * Math.sin(u * 13 + vS))) * Math.pow(Math.sin(PI * clamp(u, 0, 1)), .5);
+      let mx = 0; for (let i = 0; i <= N; i++) { ys.push(raw(i / N)); mx = Math.max(mx, ys[i]); }
+      const prof = x => { const q = clamp(x / w, 0, 1) * N, i = Math.min(N - 1, q | 0); return h * (1 - tall * (ys[i] + (ys[i + 1] - ys[i]) * (q - i)) / mx); };
+      const outline = () => { g.beginPath(); g.moveTo(0, Y + 1); for (let i = 0; i <= N; i++) g.lineTo(w * i / N, prof(w * i / N)); g.lineTo(w, Y + 1); g.closePath(); };
+      const dc = [C.col([112, 86, 66], -.1), C.col([150, 128, 98], .2)], twig = (x, y, l, a, lw, col, d) => { const ex = x + Math.sin(a) * l, ey = y - Math.cos(a) * l; g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.sin(a * .4) * l * .5, y - l * .5, ex, ey); g.stroke(); if (d > 0) for (const s of [-1, 1]) twig(x + (ex - x) * (.5 + .2 * R()), y + (ey - y) * (.5 + .2 * R()), l * (.35 + .25 * R()), a + s * (.35 + .4 * R()), Math.max(.6, lw * .65), col, d - 1); };
+      const stick = (x, k) => { const l = h * (.2 + .3 * R()) * k; twig(x, prof(x) + h * .05, l, (R() - .5) * .9 + (x / w - pk) * .5, Math.max(.7, h * .011), dc[R() < .5 ? 0 : 1], wood || R() < .4 ? 1 : 0); };
+      g.lineCap = 'round'; const nd = Math.round(4 + w / h * 1.6); for (let i = 0; i < nd; i++) stick(w * clamp(pk + (R() - .5) * .62, .1, .9), 1);    
+      outline(); g.fillStyle = C.col([234, 239, 246], .2, 1); g.fill();
+      g.save(); g.clip();
+      const flank = (u, r, col, a) => { const x = w * u, y = prof(x) + h * .16; g.save(); g.translate(x, y); g.scale(w * r / (h * .5), 1); const gr = g.createRadialGradient(0, 0, 0, 0, 0, h * .5); gr.addColorStop(0, C.col(col, -.6, 1, a)); gr.addColorStop(.5, C.col(col, -.6, 1, a * .6)); gr.addColorStop(1, C.col(col, -.6, 1, 0)); g.fillStyle = gr; g.fillRect(-h * .5, -h * .5, h, h); g.restore(); };
+      flank(pk - ld * wa * .95, .2, [160, 180, 220], .85); if (tw2) flank(pk2 - ld * wb * .9, .13, [168, 186, 222], .6);
+      g.globalAlpha = .9; g.fillStyle = C.col([250, 251, 254], .9, 1); g.beginPath();    
+      for (let i = 0; i <= 10; i++) { const x = w * (pk + ld * (-.03 + .26 * i / 10)); if (i) g.lineTo(x, prof(x) - 1); else g.moveTo(x, prof(x) - 1); }
+      for (let i = 10; i >= 0; i--) { const x = w * (pk + ld * (-.03 + .26 * i / 10)); g.lineTo(x, prof(x) + h * (.02 + .13 * Math.sin(PI * i / 10) * (1 + .3 * Math.sin(i * .8 + vS)))); }
+      g.closePath(); g.fill(); g.globalAlpha = 1; g.restore();
+      for (let i = 0; i < 2 + sub % 3; i++) { const x = w * (.15 + .7 * R()); twig(x, prof(x) + h * .07, h * (.1 + .12 * R()), (R() - .5) * 1.2, Math.max(.6, h * .008), dc[i & 1], 0); }    
+      { const m = g.createLinearGradient(0, h * .88, 0, h); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = m; g.fillRect(0, 0, w, h); g.restore(); }
       return;
     }
     if (kind === 'sasa') {
@@ -413,18 +443,15 @@
         fEll(g, bp, bud); return;
       }
       grass(Math.round(w / 3), .3, 1);
-      const nl = 3 + ((R() * 2) | 0) + (w > h * 3 ? 1 : 0), dkl = [C.col([40, 92, 44], -.2), C.col([76, 134, 62], 0), C.col([128, 176, 84], 1)];
-      for (let i = 0; i < nl; i++) {
-        const x = w * (.2 + .6 * (i + R() * .5) / nl), rl = h * (.3 + .16 * R()), lx = x + (R() - .5) * rl, ly = Y - rl * (1.05 + .5 * R());
-        stem(x, Y, lx, ly + rl * .2, Math.max(1, h * .016), C.col([128, 158, 84], 0));
-        const a0 = .22, ca = PI / 2 + (R() - .5) * .5;    
-        g.save(); g.translate(lx, ly); g.scale(1, .6); g.rotate((R() - .5) * .3);
-        g.fillStyle = dkl[0]; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, rl, ca + a0 * .5, ca + TAU - a0 * .5); g.closePath(); g.fill();
-        g.fillStyle = dkl[1]; g.beginPath(); g.moveTo(ld * rl * .08, -rl * .1); g.arc(ld * rl * .08, -rl * .1, rl * .86, ca + a0 * .5, ca + TAU - a0 * .5); g.closePath(); g.fill();
-        g.fillStyle = dkl[2]; g.globalAlpha = .8; g.beginPath(); g.ellipse(ld * rl * .3, -rl * .3, rl * .45, rl * .28, 0, 0, TAU); g.fill(); g.globalAlpha = 1;
-        g.strokeStyle = C.col([170, 200, 110], 1, 0, .6); g.lineWidth = Math.max(.6, rl * .03); g.beginPath(); for (let k = 0; k < 7; k++) { const a = ca + a0 * .5 + (TAU - a0) * k / 6; g.moveTo(0, 0); g.lineTo(Math.cos(a) * rl * .85, Math.sin(a) * rl * .85); } g.stroke();
-        g.restore();
-      }
+       
+      const nl = 5 + ((R() * 3) | 0) + (w > h * 3 ? 2 : 0), lv = [];
+      for (let i = 0; i < nl; i++) { const rl = h * (.14 + .24 * Math.pow(R(), 1.4)); lv.push({ rl, x: clamp(w * (.14 + .72 * (i + R()) / nl), rl, w - rl), y: Y - h * (.2 + .5 * R()), sy: .34 + .42 * R(), rot: (R() - .5) * 1.0, ph: R() * 6, t: R() }); }
+      lv.sort((a, b) => a.y - b.y);
+      lv.forEach((l, i) => {
+        const dp = i / nl, bc = mix(mix([54, 108, 52], [104, 160, 72], .25 + .6 * l.t), [28, 70, 42], .35 * (1 - dp));
+        stem(l.x + (R() - .5) * l.rl * .8, Y, l.x, l.y, Math.max(1, h * .016), C.col([128, 158, 84], -.2));
+        fukiLeaf(g, l.x, Math.max(l.y, l.rl * l.sy + 1), l.rl, l.sy, l.rot, l.ph, ld, bc, C.col);
+      });
       return;
     }
      
@@ -463,8 +490,8 @@
           g.fillStyle = C.col([250, 214, 70], 1, .3); g.beginPath(); g.arc(fx, fy, Math.max(.8, h * .028), 0, TAU); g.fill();
         }
       }
-    } else if (sea === 'S' && sub >= 2) {    
-      g.fillStyle = C.col([240, 244, 249], .6, 1, .95); g.beginPath(); for (let i = 0; i < 2; i++) { const x = w * (.2 + .6 * R()), rx = w * (.1 + .08 * R()), ry = Math.max(1.5, h * .12); g.moveTo(x + rx, Y - ry * .4); g.ellipse(x, Y - ry * .4, rx, ry, 0, 0, TAU); } g.fill();
+    } else if (sea === 'S' && sub === 2 && m === 4) {    
+      const x0 = w * (.25 + .5 * R()), rx = Math.min(w * .16, h * .7), ry = Math.max(1.6, h * .14); for (const p of [0, 1]) { g.fillStyle = C.col(p ? [244, 247, 251] : [176, 192, 216], p ? .6 : -.4, 1, .95); g.beginPath(); g.moveTo(x0 - rx, Y); for (let i = 1; i < 9; i++) g.lineTo(x0 - rx + 2 * rx * i / 9, Y - ry * (p ? .35 : 0) - ry * Math.sin(PI * i / 9) * (.75 + .25 * Math.sin(i * 2.3 + sub))); g.lineTo(x0 + rx, Y); g.closePath(); g.fill(); }
     } else if (sea === 'S' && sub === 1) {    
       const bud = lists(2), bp = [C.col([172, 188, 84], 0), C.col([218, 224, 130], .5)];
       for (let i = 0; i < 3; i++) { const x = w * (.1 + .8 * R()), r = h * (.09 + .04 * R()); bud[i & 1].push(x, Y - r * 1.2, r * .75, r * 1.1, 0); }
@@ -650,12 +677,12 @@
   function tuft(c, th, env) {
     const s = env.f / (th.dk * 1000), key = th.key, se = env.se, w0 = (1.2 + 2.6 * th.r3) * s;
     if (w0 < 10) return false;
-    const hh = (th.wood ? .9 : .45) * (.6 + th.r1) * s, sea = SEA(se), flip = hash(key, 9) < .5, sub = (hash(key, 10) * 4) | 0;
-    let kind = 'grass';
-    if (se.snow) kind = 'snow'; else if (se.autumn && !th.wood && th.r1 > .35) kind = 'susuki'; else if (th.wood && th.r1 > .5) kind = 'sasa'; else if (!se.late && !th.wood && th.r1 > .84) kind = 'fuki';
+    const hh = (th.wood ? .9 : .45) * (.6 + th.r1) * s, sea = SEA(se), flip = hash(key, 9) < .5, sub0 = hash(key, 10);
+    let kind = 'grass', sub = (sub0 * 4) | 0;
+    if (se.snow) { kind = 'snow'; sub = (sub0 * 8) | 0; } else if (se.autumn && !th.wood && th.r1 > .35) kind = 'susuki'; else if (th.wood && th.r1 > .5) kind = 'sasa'; else if (!se.late && !th.wood && th.r1 > .84) kind = 'fuki';
     const want = 2 * w0 / (hh * (kind === 'susuki' ? 2.4 : kind === 'sasa' ? 1.8 : kind === 'fuki' ? 1.8 : 1.5)); let b = 0; for (let i = 1; i < 5; i++) if (Math.abs(Math.log(TA[i] / want)) < Math.abs(Math.log(TA[b] / want))) b = i;
     if (kind === 'susuki' || kind === 'sasa') b = Math.min(b, 3);
-    const hpx = 2 * w0 / TA[b], vi = b * 4 + sub, wood = !!th.wood;
+    const hpx = 2 * w0 / TA[b], vi = kind === 'snow' ? 40 + b * 8 + sub : b * 4 + sub, wood = !!th.wood;    
     const sp = run(th, env, 'tu-' + kind + (wood ? 'w' : ''), vi, flip, hpx, TA[b], sea, (g, w, hg, C, R) => paintTuft(g, w, hg, C, R, kind, sub, sea, wood), kind === 'susuki');
     if (!sp) return false;
     blit(c, sp, th.x, th.y + hpx * .04, hpx);
@@ -687,5 +714,5 @@
     switch (th.type) { case 'tree': return tree(c, th, env); case 'tuft': return tuft(c, th, env); case 'roll': return roll(c, th, env); case 'cow': return cow(c, th, env); }
     return false;
   };
-  P.treePaint = { paintConifer, paintBirch, paintLarch, paintBroad, paintTuft, mkC, mkr, hstr, SEA, FAT };    
+  P.treePaint = { paintConifer, paintBirch, paintLarch, paintBroad, paintTuft, fukiLeaf, mkC, mkr, hstr, SEA, FAT };    
 })();

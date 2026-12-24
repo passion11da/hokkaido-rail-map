@@ -13,7 +13,7 @@
     const out = [];
     for (const [n, lo, la, zb, h, kind, far, ax] of D.towers) {
       const z0 = Math.min(zb, G.eye - 2);    
-      const dx = lo * 111.32 * G.cos - G.x0, dy = la * 111.32 - G.y0, d = Math.hypot(dx, dy); if (d < .25 || d > far) continue;
+      const dx = lo * 111.32 * G.cos - G.x0, dy = la * 111.32 - G.y0, d = Math.hypot(dx, dy); if (d < .12 || d > far) continue;
       const az = Math.atan2(dx, dy), rel = Math.atan2(Math.sin(az - G.wa), Math.cos(az - G.wa)); if (Math.abs(rel) > G.half) continue;
       const tn = (z0 + h - .0683 * d * d - G.eye) / (d * 1000), tb = (z0 - .0683 * d * d - G.eye) / (d * 1000), nr = G.near(az, rel, d * .85);
       if (nr > tb + (tn - tb) * .55) continue;    
@@ -53,6 +53,12 @@
     } else if (T.kind === 'head') {    
       const g = col([112, 140, 122]), d = col([80, 100, 90]); for (const m of [-1, 1]) line([m * 9, 0, m * 5, 30, m * 5, T.hgt - 2], 1.3, g); for (let q = 0; q < 5; q++) { const u = q * 8; line([-7, u, 6, u + 8], .7, d); line([7, u, -6, u + 8], .7, d); } line([5, T.hgt - 5, 26, 0], 1.4, g); box(-8, T.hgt - 5, 16, 2, g); box(-14, 0, 40, 13, col([150, 140, 128])); box(-14, 13, 40, 1.6, col([110, 76, 66]));
       for (const m of [-3.4, 3.4]) { c.strokeStyle = d; c.lineWidth = Math.max(.7, .7 * s); c.beginPath(); c.arc(x + m * s, y0 - (T.hgt - 1) * s, 2.7 * s, 0, TAU); c.stroke(); }
+    } else if (T.kind === 'stack') {    
+      const r0 = T.hgt * .045, r1 = T.hgt * .026, g = [196, 198, 196]; poly([-r0, 0, -r1, T.hgt, r1, T.hgt, r0, 0], col(g)); poly([r0 * .3, 0, r1 * .3, T.hgt, r1, T.hgt, r0, 0], col(g.map(v => v * .8))); box(-r1 * 1.15, T.hgt - 2.5, r1 * 2.3, 2.5, col([120, 122, 124])); for (const q of [.35, .68]) box(-r0 + (r0 - r1) * q - .6, T.hgt * q, (r0 - (r0 - r1) * q) * 2 + 1.2, 1.4, col([150, 152, 152]));
+      box(-34, 0, 68, 24, col([168, 172, 170])); box(8, 0, 26, 24, col([140, 144, 144])); box(-34, 23, 68, 2, col([108, 112, 114]));
+    } else if (T.kind === 'kannon') {    
+      const g = col([236, 236, 230]), d = col([198, 202, 204]), h0 = T.hgt; box(-15, 0, 30, h0 * .1, col([176, 172, 164])); poly([-11, h0 * .1, -9.4, h0 * .4, -10, h0 * .66, -7, h0 * .76, -2.6, h0 * .8, 2.6, h0 * .8, 7, h0 * .76, 10, h0 * .66, 9.4, h0 * .4, 11, h0 * .1], g); poly([2, h0 * .1, 2.6, h0 * .8, 7, h0 * .76, 10, h0 * .66, 9.4, h0 * .4, 11, h0 * .1], d);
+      for (const q of [-6, -2.4, 1.4]) line([q, h0 * .12, q * .7, h0 * .56], .7, d); c.fillStyle = g; c.beginPath(); c.ellipse(x, y0 - h0 * .87 * s, 4.6 * s, h0 * .075 * s, 0, 0, TAU); c.fill(); poly([-4.6, h0 * .9, -3, h0 * .985, 0, h0, 3, h0 * .985, 4.6, h0 * .9], d);
     } else if (T.kind === 'susp') {    
       const [sp, sd, brg, dk] = T.ax, a0 = brg * Math.PI / 180, az = G.wa + T.rel, X = u => { const ex = T.d * 1000 * Math.sin(az) + u * Math.sin(a0), ny = T.d * 1000 * Math.cos(az) + u * Math.cos(a0), r = Math.atan2(ex, ny) - G.wa, rr = Math.atan2(Math.sin(r), Math.cos(r)), dd = Math.hypot(ex, ny); return Math.abs(rr) > 1.35 ? null : [W / 2 + f * Math.tan(rr), f / (dd * Math.cos(rr)), dd]; };
       const Y = (p, z) => hz - (T.z0 + z - G.eye) * p[1], g = col([226, 230, 232]), d = col([170, 178, 184]), path = (F, w, st) => { c.strokeStyle = st; c.lineWidth = w; c.beginPath(); let on = 0; for (let u = -sp / 2 - sd; u <= sp / 2 + sd; u += 20) { const p = X(u); if (!p) { on = 0; continue; } c[on ? 'lineTo' : 'moveTo'](p[0], Y(p, F(u))); on = 1; } c.stroke(); };
@@ -77,11 +83,12 @@
   };
   P.guideHere = L => {
     const D = window.RAIL_GUIDE; if (!D) return null;
-    const pick = (T, slack) => { let b = null, m = 1e9; for (const r of T) { const d = km(r[2], r[3], L.lon, L.lat); if (d < r[4] + slack && d < m) { m = d; b = r; } } return b && [b[0], b[1]]; };
+    const side = r => { const a = Math.atan2((r[2] - L.lon) * Math.cos(L.lat * Math.PI / 180), r[3] - L.lat) - L.wa; return Math.cos(a) > .9; };    
+    const pick = (T, slack) => { let b = null, m = 1; for (const r of T) { const d = km(r[2], r[3], L.lon, L.lat) / (r[4] + slack); if (d < m && (!r[5] || side(r))) { m = d; b = r; } } return b && [b[0], b[1]]; };    
     if (L.flag === 't') return pick(D.tunnels, 0);
     if (L.near) { const r = pick(D.rivers, .2); if (r) return r; }
+    const p = pick(D.places, 0); if (p) return p;    
     if (L.blocked) return null;
-    const p = pick(D.places, 0); if (p) return p;
     if (L.lake) return [L.lake, D.lakes[L.lake] || ''];
     if (L.sea) { const s = P.guideSea(L.lon, L.lat); if (s) return s; }
      
@@ -102,8 +109,8 @@
       it = S.cur; a = S.a * S.a * (3 - 2 * S.a);
     }
     if (!it || a < .01) return;
-    const fs = Math.round(clamp(H * .05, 14, 22)), fs2 = Math.round(fs * .74), x = (gb ? gb.x : 0) + Math.max(12, W * .018), y = (gb ? gb.y + gb.h : H) - fs * .8, sub = it[1] && W > 420;
-    c.save(); c.globalAlpha = a; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(16,30,48,.5)'; c.fillStyle = 'rgba(255,255,255,.98)';
+    const fs = Math.round(clamp(H * .068, 15, 23)), fs2 = Math.max(12, Math.round(fs * .76)), x = (gb ? gb.x : 0) + Math.max(12, W * .018), y = (gb ? gb.y + gb.h : H) - fs * .8, sub = it[1] && W > 420;
+    c.save(); c.globalAlpha = a; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(12,24,40,.66)'; c.fillStyle = 'rgba(255,255,255,.98)';
     const put = (s, z, w, yy) => { c.font = `${w} ${z}px ${FONT}`; const m = c.measureText(s).width, mx = (gb ? gb.w : W) - Math.max(24, W * .036); if (m > mx) c.font = `${w} ${Math.floor(z * mx / m)}px ${FONT}`; c.lineWidth = z * .26; c.strokeText(s, x, yy); c.fillText(s, x, yy); };
     put(it[0], fs, 600, sub ? y - fs2 * 1.45 : y); if (sub) put(it[1], fs2, 400, y);
     c.restore();

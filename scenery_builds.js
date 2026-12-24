@@ -120,6 +120,38 @@
   }
 
    
+   
+   
+  function roofSnow(k, rnd, o) {
+    const { g, ppm } = k, { x0, x1, ye, xa, ya, xb, yb, seed } = o, W = x1 - x0, H = ye - Math.min(ya, yb), th = Math.min(.32, H * .16);
+    const top = x => x < xa ? ye + (ya - ye) * (x - x0) / Math.max(.01, xa - x0) : x > xb ? yb + (ye - yb) * (x - xb) / Math.max(.01, x1 - xb) : ya + (yb - ya) * (x - xa) / (xb - xa);
+    const n = Math.max(4, Math.round(W / 1.5)), big = 1 + Math.floor(hash(seed * 10 | 0, 91) * (n - 2)), slip = [];    
+    for (let i = 0; i < n; i++) { const r = hash(i + (seed * 100 | 0), 92); slip.push(i === big ? .4 + .14 * r : r < .42 ? 0 : .06 + .2 * (r - .42)); }
+    const sl = x => { const u = clamp((x - x0) / W * n - .5, 0, n - 1), a = Math.floor(u), q = clamp((u - a - .5) * 3.2 + .5, 0, 1), t = q * q * (3 - 2 * q); return slip[a] * (1 - t) + slip[Math.min(n - 1, a + 1)] * t; };
+    const low = x => { const v = sl(x); return Math.max(top(x), ye - v * H + (v < .03 ? .1 : 0) + .05 * Math.sin(x * 2.7 + seed)); };
+    const up = x => top(x) - th * (.75 + .25 * Math.sin(x * .9 + seed)) * clamp(Math.min(x - x0, x1 - x) / .5 + .35, 0, 1);
+    const N = Math.max(12, Math.ceil(W / .14)), X = i => x0 + W * i / N;
+    const band = (a, b) => { g.beginPath(); g.moveTo(X(0), a(X(0))); for (let i = 1; i <= N; i++) g.lineTo(X(i), a(X(i))); for (let i = N; i >= 0; i--) g.lineTo(X(i), b(X(i))); g.closePath(); };
+    const cut = Math.max(.1, 1.6 / ppm), sh = c => k.SH(c, 0, 1);
+    g.fillStyle = 'rgba(16,24,52,.28)'; band(x => low(x), x => Math.min(ye + .12, low(x) + cut * 2.6)); g.fill();    
+    g.fillStyle = rgb(sh([160, 180, 216])); band(x => low(x) - cut, x => low(x) + cut * .9); g.fill();    
+    const gr = g.createLinearGradient(0, Math.min(ya, yb) - th, 0, ye); gr.addColorStop(0, rgb(sh([250, 251, 254]))); gr.addColorStop(.35, rgb(sh([236, 241, 250]))); gr.addColorStop(1, rgb(sh([204, 217, 238])));
+    band(up, low); g.fillStyle = gr; g.fill(); g.save(); g.clip();
+    for (let i = 0; i < Math.round(W * .9); i++) {    
+      const cx = x0 + W * rnd(), y0 = top(cx), cy = y0 + (ye - y0) * (.12 + .75 * rnd()), rx = .5 + 1.3 * rnd(), ry = H * (.03 + .05 * rnd());
+      g.fillStyle = rgb(sh([170, 190, 226]), .3); g.beginPath(); g.ellipse(cx, cy, rx, ry, wob(rnd, .12), 0, 6.3); g.fill();
+      g.fillStyle = rgb(sh([252, 253, 255]), .55); g.beginPath(); g.ellipse(cx - rx * .1, cy - ry * .75, rx * .92, ry * .8, 0, 0, 6.3); g.fill();
+    }
+    g.strokeStyle = rgb(sh([150, 172, 212]), .38); g.lineWidth = Math.max(.05, 1.1 / ppm); g.beginPath();    
+    for (let i = 0; i < W * 1.1; i++) { const x = x0 + W * rnd(), l = H * (.08 + .2 * rnd()), y = low(x) - .04; g.moveTo(x, y); g.lineTo(x + ((xa + xb) / 2 - x) * l / H * .3, y - l); }
+    { const c0 = x0 + W * (big + .5) / n, w1 = W / n; g.moveTo(c0 - w1 * .8, low(c0) - H * .12); g.quadraticCurveTo(c0, low(c0) - H * .22, c0 + w1 * .8, low(c0) - H * .1); } g.stroke();
+    const sg = k.sx >= 0 ? g.createLinearGradient(x1, 0, x0, 0) : g.createLinearGradient(x0, 0, x1, 0); sg.addColorStop(.45, rgb(sh([140, 164, 210]), 0)); sg.addColorStop(1, rgb(sh([140, 164, 210]), .34)); g.fillStyle = sg; g.fillRect(x0, Math.min(ya, yb) - 1, W, H + 1.5);    
+    if (o.chim) { const [cx, cy] = o.chim; g.fillStyle = rgb(sh([146, 168, 208]), .75); g.beginPath(); g.ellipse(cx, cy + .12, .85, .42, 0, 0, 6.3); g.fill(); g.fillStyle = rgb(k.SH(o.col, -.2)); g.beginPath(); g.ellipse(cx, cy + .2, .52, .24, 0, 0, 6.3); g.fill(); }    
+    g.restore();
+    for (let i = 0; i < n; i++) if (slip[i] < .03) icicles(k, x0 + W * (i + .12) / n, x0 + W * (i + .88) / n, ye + .12, rnd, o.ice);
+  }
+
+   
   function icicles(k, x0, x1, y, rnd, longest) {
     const { g, ppm } = k, n = Math.max(3, Math.round((x1 - x0) / .34)), col = k.SH([226, 238, 250], 0, 1);
     g.fillStyle = rgb(col, .92);
@@ -213,9 +245,9 @@
     const wC = D.wC, hC = D.hC, hw = wC / 2, d = D.design, form = d < 4 ? 0 : d < 6 ? 1 : 2;
     const old = d === 1 || d === 5 || d === 7, rise = .38 * wC;
     const stories = hC > 5.5 ? 2 : 1, fh = .6;    
-    const wallBase = D.wall, roofBase = se.snow ? [236, 240, 247] : D.roof;
+    const wallBase = D.wall, roofBase = D.roof;
     const wallCol = d === 1 ? mix(mix(wallBase, [150, 128, 104], .42), [120, 100, 80], .1) : d === 5 ? mix(wallBase, [160, 142, 120], .3) : d === 7 ? mix([150, 176, 200], wallBase, .22) : d === 4 ? mix(wallBase, [78, 84, 90], .62) : wallBase;
-    const roofCol = old && !se.snow ? mix(roofBase, [140, 84, 62], .45) : roofBase;
+    const roofCol = old ? mix(roofBase, [140, 84, 62], .45) : roofBase;
     const f = k.front, es = .32 + .55 * (L0(env).low || 0);
      
     g.fillStyle = 'rgba(20,30,28,.28)'; g.beginPath(); g.ellipse(0, .06, hw + .6, .22, 0, 0, 6.3); g.fill();
@@ -316,7 +348,7 @@
      
     const rs = se.snow, ov = .55, ridgeY = -h0(D) - rise;
     const roofF = clamp(.2 - cs0(env) * .5, -1, 1), snowF = clamp(.35 - cs0(env) * .45, -1, 1);
-    const roofC = SH(roofCol, roofF, rs ? 1 : 0);
+    const roofC = SH(rs ? mix(roofCol, [120, 128, 146], .25) : roofCol, roofF, 0);    
     if (form === 0 && (d === 0 || d === 1)) {    
       const hip = d === 1 ? 1.0 : 0;
       const rp = [-hw - ov, eaveY + .1, -hw + hip + .25, ridgeY, hw - hip - .25, ridgeY, hw + ov, eaveY + .1];
@@ -329,19 +361,11 @@
       g.restore();
        
       k.R(-hw - ov, eaveY + .02, wC + ov * 2, .16, rgb(SH(old ? [196, 188, 170] : [242, 242, 238], f, .3)));
-      k.R(-hw + hip + .15, ridgeY - .1, wC - hip * 2 - .3, .2, rgb(SH(dark(roofCol, rs ? .0 : .3), roofF, rs ? 1 : 0)));
+      k.R(-hw + hip + .15, ridgeY - .1, wC - hip * 2 - .3, .2, rgb(SH(dark(roofCol, .3), roofF, 0)));
       if (!rs) { g.fillStyle = rgb(SH([60, 60, 64], 0), .9); for (let x = -hw - ov + .3; x < hw + ov - .2; x += .62) { g.fillRect(x, eaveY - .62, .1, .2); g.fillRect(x, eaveY - 1.7, .1, .2); } g.fillRect(-hw - ov, eaveY - .56, wC + ov * 2, .035); }
-      if (rs) {    
-        const sc = SH(SNOW, snowF, 1), sh = SH(SNOW_SH, -.6, 1);
-        g.fillStyle = rgb(sc); g.beginPath(); g.moveTo(rp[0] - .15, eaveY + .1); g.lineTo(rp[2] - .1, ridgeY - .35); g.quadraticCurveTo(0, ridgeY - .65, rp[4] + .1, ridgeY - .35); g.lineTo(rp[6] + .15, eaveY + .1);
-        const nb = 14; for (let i = nb; i >= 0; i--) { const t = i / nb, xx = rp[0] - .15 + (rp[6] + .15 - rp[0] + .3) * t; g.lineTo(xx, eaveY + .3 + .22 * Math.sin(t * 25 + D.seed) + .25 * rnd()); }
-        g.closePath(); g.fill(); g.save(); g.clip(); snowTex(k, rnd, rp[0], rp[6], ridgeY - .6, eaveY + .5); g.restore();
-        g.fillStyle = rgb(sh, .55); g.beginPath(); g.moveTo(rp[0], eaveY + .14); for (let i = 0; i <= 14; i++) { const t = i / 14; g.lineTo(rp[0] + (rp[6] - rp[0]) * t, eaveY + .3 + .22 * Math.sin(t * 25 + D.seed)); } g.lineTo(rp[6], eaveY - .6); g.lineTo(rp[0], eaveY - .6); g.closePath(); g.fill();    
-        for (let i = 0; i < 6; i++) { g.fillStyle = rgb(roofC, .32); const sy = ridgeY + rise * (.25 + .6 * rnd()); g.fillRect(-hw + 1 + rnd() * (wC - 2), sy, .5 + rnd() * 1.4, .14); }    
-        icicles(k, -hw - ov + .3, hw + ov - .3, eaveY + .42, rnd, h0(D) * .24);
-      }
        
       const cx = old ? hw * .5 : (D.flipC ? -hw * .45 : hw * .45), cy0 = ridgeY + rise * .42;
+      if (rs) roofSnow(k, rnd, { x0: rp[0] - .04, x1: rp[6] + .04, ye: eaveY + .06, xa: rp[2], ya: ridgeY, xb: rp[4], yb: ridgeY, seed: D.seed + wC, col: roofCol, chim: [cx, cy0 + (old ? .4 : .05)], ice: h0(D) * .17 });
       if (old) { k.R(cx - .3, cy0 - 1.1, .6, 1.6, rgb(SH([138, 82, 66], f, .2))); for (let y = cy0 - 1.1; y < cy0 + .4; y += .13) k.R(cx - .3, y, .6, .015, rgb(dark([138, 82, 66], .4), .5)); k.R(cx - .38, cy0 - 1.22, .76, .14, rgb(SH([96, 90, 86], f, .2))); if (rs) { k.R(cx - .4, cy0 - 1.32, .8, .16, rgb(SH(SNOW, .5, 1))); } }
       else { const pc = SH([176, 182, 188], f * .6, .2); k.R(cx - .17, cy0 - 1.3, .34, 1.4, rgb(pc)); k.R(cx + .04, cy0 - 1.3, .13, 1.4, rgb(dark(pc, .3), .5)); g.fillStyle = rgb(dark(pc, .25)); g.beginPath(); g.moveTo(cx - .3, cy0 - 1.3); g.lineTo(cx, cy0 - 1.65); g.lineTo(cx + .3, cy0 - 1.3); g.closePath(); g.fill(); }
     } else if (form === 0) {    
@@ -358,7 +382,7 @@
        
       k.R(hw - .05, eaveY + .1, .08, h0(D) - .1, rgb(SH([196, 198, 200], f, .2)));
       if (rs) {
-        const sc = SH(SNOW, snowF, 1); g.fillStyle = rgb(sc); g.beginPath(); g.moveTo(A[0] - .15, A[1] + .12); g.lineTo(Pk[0], Pk[1] - .62); g.lineTo(B[0] + .15, B[1] + .12); g.lineTo(B[0] - .1, B[1] + .24); g.lineTo(Pk[0], Pk[1] - .26); g.lineTo(A[0] + .1, A[1] + .24); g.closePath(); g.fill(); g.save(); g.clip(); snowTex(k, rnd, A[0], B[0], Pk[1] - .7, A[1] + .3); g.restore();
+        for (const [t, col] of [[.2, SH([172, 190, 224], 0, 1)], [.02, SH(SNOW, snowF, 1)]]) { g.fillStyle = rgb(col); g.beginPath(); g.moveTo(A[0] - .04, A[1] - .02); g.quadraticCurveTo(A[0] + .3, A[1] - .62, A[0] + .7, A[1] - .8); g.lineTo(Pk[0] - .3, Pk[1] - .5); g.quadraticCurveTo(Pk[0], Pk[1] - .68, Pk[0] + .3, Pk[1] - .5); g.lineTo(B[0] - .7, B[1] - .8); g.quadraticCurveTo(B[0] - .3, B[1] - .62, B[0] + .04, B[1] - .02); g.lineTo(Pk[0], Pk[1] - .3 + t); g.closePath(); g.fill(); }    
         icicles(k, -hw + .2, hw - .2, eaveY + .1, rnd, h0(D) * .18);
       } else { g.fillStyle = rgb(dark(roofC, .3), .5); g.fillRect(-hw - ov, eaveY + .08, wC + ov * 2, .1); }
       if (!rs && gv) { const cx = hw * .5; k.R(cx - .17, ridgeY + .3, .34, 1.1, rgb(SH([176, 182, 188], f * .6, .2))); }
@@ -368,29 +392,26 @@
       g.beginPath(); g.moveTo(rpoly[0], rpoly[1]); g.lineTo(rpoly[2], rpoly[3]); g.lineTo(rpoly[4], rpoly[5]); g.lineTo(rpoly[6], rpoly[7]); g.closePath();
       g.save(); g.clip();
       const hm = Math.max(hl, hr), gr = g.createLinearGradient(0, eaveY - hm, 0, eaveY); gr.addColorStop(0, rgb(light(roofC, .12))); gr.addColorStop(1, rgb(dark(roofC, .1))); g.fillStyle = gr; g.fillRect(-hwr, eaveY - hm, hwr * 2, hm + .2);
-      if (!rs && wC * ppm > 40) { for (let x = -hwr; x < hwr; x += .5) { g.strokeStyle = rgb(dark(roofC, .4), .4); g.lineWidth = Math.max(.03, 1 / ppm); g.beginPath(); g.moveTo(x, eaveY + .1); g.lineTo(x, eaveY - hm); g.stroke(); } }    
+      if (wC * ppm > 40) { for (let x = -hwr; x < hwr; x += .5) { g.strokeStyle = rgb(dark(roofC, .4), .4); g.lineWidth = Math.max(.03, 1 / ppm); g.beginPath(); g.moveTo(x, eaveY + .1); g.lineTo(x, eaveY - hm); g.stroke(); } }    
       if (old && !rs) { for (let i = 0; i < 14; i++) { g.fillStyle = rgb(rnd() < .6 ? [96, 52, 38] : [168, 120, 90], .13 + rnd() * .12); g.fillRect(-hwr + rnd() * hwr * 2, eaveY - hr * rnd(), .05 + rnd() * .1, .8 + rnd() * 1.6); } }
       g.restore();
       k.R(-hwr, eaveY + .02, hwr * 2, .15, rgb(SH(old ? [196, 188, 170] : [236, 236, 232], f, .3)));
        
-      g.strokeStyle = rgb(SH(rs ? SNOW : dark(roofCol, .3), roofF, rs ? 1 : 0)); g.lineWidth = Math.max(.12, 3 / ppm); g.beginPath(); g.moveTo(-hwr, eaveY - hl); g.lineTo(hwr, eaveY - hr); g.stroke();
+      g.strokeStyle = rgb(SH(dark(roofCol, .3), roofF, 0)); g.lineWidth = Math.max(.12, 3 / ppm); g.beginPath(); g.moveTo(-hwr, eaveY - hl); g.lineTo(hwr, eaveY - hr); g.stroke();
       if (rs) {
-        g.fillStyle = rgb(SH(SNOW, snowF, 1)); g.beginPath(); g.moveTo(-hwr - .15, eaveY + .1); g.lineTo(-hwr - .1, eaveY - hl - .25); g.quadraticCurveTo(0, eaveY - (hl + hr) / 2 - .75, hwr + .1, eaveY - hr - .3); g.lineTo(hwr + .15, eaveY + .1);
-        const nb = 12; for (let i = nb; i >= 0; i--) { const t = i / nb; g.lineTo(-hwr - .15 + (hwr * 2 + .3) * t, eaveY + .28 + .22 * Math.sin(t * 23 + D.seed) + .2 * rnd()); }
-        g.closePath(); g.fill(); g.save(); g.clip(); snowTex(k, rnd, -hwr, hwr, eaveY - hr - .4, eaveY + .5); g.restore(); g.fillStyle = rgb(SH(SNOW_SH, -.6, 1), .5); g.beginPath(); g.moveTo(-hwr, eaveY + .14); for (let i = 0; i <= 12; i++) { const t = i / 12; g.lineTo(-hwr + hwr * 2 * t, eaveY + .26 + .2 * Math.sin(t * 23 + D.seed)); } g.lineTo(hwr, eaveY - .5); g.lineTo(-hwr, eaveY - .5); g.closePath(); g.fill();
-        icicles(k, -hw + .2, hw - .2, eaveY + .4, rnd, h0(D) * .24);
+        roofSnow(k, rnd, { x0: -hwr - .04, x1: hwr + .04, ye: eaveY + .06, xa: -hwr - .03, ya: eaveY - hl, xb: hwr + .03, yb: eaveY - hr, seed: D.seed + wC, col: roofCol, ice: h0(D) * .17 });
       } else { const cx = hw * .3; k.R(cx - .12, eaveY - hr * .78 - .75, .24, .9, rgb(SH([96, 82, 76], 0))); }
     } else {    
       const hwr = hw + .45, py = eaveY - .55;
-      k.R(-hwr, py, hwr * 2, .6, rgb(SH(rs ? [96, 100, 108] : roofCol, roofF, 0)));
+      k.R(-hwr, py, hwr * 2, .6, rgb(SH(rs ? mix(roofCol, [96, 100, 108], .4) : roofCol, roofF, 0)));
       g.fillStyle = 'rgba(12,18,34,.2)'; g.fillRect(-hwr, py + .45, hwr * 2, .15);
       k.R(-hwr - .06, py - .08, hwr * 2 + .12, .1, rgb(SH([196, 200, 204], roofF, .3)));    
       for (const vx of [-hw + .12, hw - .22]) k.R(vx, py + .6, .1, h0(D) - .6, rgb(SH([200, 202, 204], f, .2)));    
       if (rs) {
-        g.fillStyle = rgb(SH(SNOW, snowF, 1)); g.beginPath(); g.moveTo(-hwr - .2, py + .2); g.lineTo(-hwr - .1, py - .75); g.quadraticCurveTo(0, py - 1.2, hwr + .1, py - .75); g.lineTo(hwr + .2, py + .2);
-        const nb = 12; for (let i = nb; i >= 0; i--) { const t = i / nb; g.lineTo(-hwr - .2 + (hwr * 2 + .4) * t, py + .6 + .2 * Math.sin(t * 21 + D.seed) + .18 * rnd()); }
-        g.closePath(); g.fill(); g.save(); g.clip(); snowTex(k, rnd, -hwr, hwr, py - 1.2, py + .8); g.restore(); g.fillStyle = rgb(SH(SNOW_SH, -.6, 1), .5); g.fillRect(-hwr, py + .2, hwr * 2, .22);
-        icicles(k, -hw + .1, hw - .1, py + .6, rnd, h0(D) * .2);
+         
+        const up = x => py - .08 - (.5 + .07 * Math.sin(x * .8 + D.seed) + .05 * Math.sin(x * 2.1)) * Math.pow(clamp((hwr + .02 - Math.abs(x)) / .7, 0, 1), .45), dn = x => py + .02 + .07 * Math.sin(x * 1.7 + D.seed * 2) + .05 * Math.sin(x * 4.1), nn = Math.ceil(hwr * 8);
+        for (const [q, col] of [[1, SH([168, 187, 222], 0, 1)], [.74, SH([222, 231, 245], 0, 1)], [.46, SH(SNOW, snowF, 1)]]) { g.fillStyle = rgb(col); g.beginPath(); for (let i = 0; i <= nn; i++) { const x = -hwr + hwr * 2 * i / nn; g.lineTo(x, up(x)); } for (let i = nn; i >= 0; i--) { const x = -hwr + hwr * 2 * i / nn; g.lineTo(x, up(x) + (dn(x) - up(x)) * clamp(q + (q < 1 ? .14 * Math.sin(x * 1.1 + q * 9 + D.seed) : 0), 0, 1)); } g.closePath(); g.fill(); }
+        icicles(k, -hw * .8, -hw * .1, py + .6, rnd, h0(D) * .13); icicles(k, hw * .35, hw * .95, py + .6, rnd, h0(D) * .13);
       } else { const cx = hw * (D.flipC ? -.3 : .35); k.R(cx - .3, py - .5, .6, .42, rgb(SH([170, 176, 182], roofF, .2))); k.R(cx - .36, py - .56, .72, .08, rgb(SH([120, 124, 130], roofF, .2))); }
     }
     if (D.sub === 1 && form !== 2 && d !== 2 && !rs) { const ax = hw * (D.flipC ? .3 : -.35), ay = ridgeY + (form === 1 ? rise * .92 : .3); k.line(ax, ay, ax, ay - 1.7, rgb(SH([96, 98, 104], 0)), 1); k.line(ax - .7, ay - 1.5, ax + .7, ay - 1.5, rgb(SH([96, 98, 104], 0)), 1); k.line(ax - .45, ay - 1.15, ax + .45, ay - 1.15, rgb(SH([96, 98, 104], 0)), 1); }    
@@ -440,7 +461,7 @@
     const variant = ((((design * 2 + sub) * 2 + wcI) * 2 + hcI) * 6 + (env.se.snow ? 0 : bin)) * 2 + (porch ? 1 : 0);
     const hpx = Hm * s * sc;
     const lk = env.lightKey + '.' + kmq + '.' + (lightOn ? 'L' + ni : 'd');
-    const snowRoof = env.se.snow, wallBase = mix([226, 220, 208], [196, 200, 204], (bin + .5) / 6), roofBase = snowRoof ? [236, 240, 247] : ROOFS[bin];
+    const snowRoof = env.se.snow, wallBase = mix([226, 220, 208], [196, 200, 204], (bin + .5) / 6), roofBase = snowRoof ? ROOFS[(design * 5 + sub * 2 + hcI) % 6] : ROOFS[bin];    
     const D = { env, design, sub, wC, hC, Hm, Wm, kmq, wall: wallBase, roof: roofBase, lit: lightOn, ni, porch, seed: design * 1.7 + sub, flipC: false, day: env.day, entR, roofLeft };
     const sp = P.bake('house', variant + (entR ? 1000 : 0), hpx, Wm / Hm, lk, (g, w, h, rnd) => paintHouse(g, w, h, rnd, D));
     if (!sp) return false;
@@ -553,11 +574,11 @@
       for (let x = -hw + .3; x < hw; x += .55) k.R(x, -2.55, .06, 1.5, rgb(k.LT([80, 84, 88]), .85));    
       k.R(-hw, ey, W, .8, rgb(SH([62, 128, 106], f * .3, .2)));    
       g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-hw, ey + .8, W, .12);
-      const rg = g.createLinearGradient(0, ry, 0, ey); rg.addColorStop(0, rgb(SH(light(roofC, .1), .2, rs ? 1 : 0))); rg.addColorStop(1, rgb(SH(dark(roofC, .08), 0, rs ? 1 : 0)));
+      const rg = g.createLinearGradient(0, ry, 0, ey); const rcol = [136, 142, 148]; rg.addColorStop(0, rgb(SH(light(rcol, .1), .2))); rg.addColorStop(1, rgb(SH(dark(rcol, .08), 0)));
       g.fillStyle = rg; g.beginPath(); g.moveTo(-hw - ov, ey + .12); g.lineTo(-hw + .6, ry); g.lineTo(hw - .6, ry); g.lineTo(hw + ov, ey + .12); g.closePath(); g.fill();
       if (!rs) for (let x = -hw - ov; x < hw + ov; x += .5) { g.strokeStyle = 'rgba(30,40,50,.22)'; g.lineWidth = .04; g.beginPath(); g.moveTo(x, ey + .1); g.lineTo(x * .96, ry); g.stroke(); }
-      k.R(-hw + .6, ry - .22, W - 1.2, .26, rgb(SH(rs ? SNOW : [96, 100, 106], 0, rs ? 1 : 0))); for (let x = -hw + 1; x < hw - 1; x += 1.4) k.R(x, ry - .5, .7, .3, rgb(SH([110, 116, 122], 0)));    
-      if (rs) { g.fillStyle = rgb(SH(SNOW, .5, 1)); g.beginPath(); g.moveTo(-hw - ov - .1, ey + .3); g.lineTo(-hw + .5, ry - .4); g.lineTo(hw - .5, ry - .4); g.lineTo(hw + ov + .1, ey + .3); g.lineTo(hw + ov - .3, ey + .06); g.lineTo(hw - .6, ry + .12); g.lineTo(-hw + .6, ry + .12); g.lineTo(-hw - ov + .3, ey + .06); g.closePath(); g.fill(); icicles(k, -hw - ov + .3, hw + ov - .3, ey + .3, rnd, 1.1); }
+      k.R(-hw + .6, ry - .22, W - 1.2, .26, rgb(SH(rs ? SNOW : [96, 100, 106], 0, rs ? 1 : 0))); if (!rs) for (let x = -hw + 1; x < hw - 1; x += 1.4) k.R(x, ry - .5, .7, .3, rgb(SH([110, 116, 122], 0)));    
+      if (rs) { roofSnow(k, rnd, { x0: -hw - ov - .04, x1: hw + ov + .04, ye: ey + .12, xa: -hw + .6, ya: ry - .1, xb: hw - .6, yb: ry - .1, seed: 3.3, col: [136, 142, 148], ice: .6 });  }
       g.fillStyle = 'rgba(12,18,34,.28)'; g.fillRect(-hw, ey + .9, W, .5);
     } else {    
       const rx = hw, ry2 = 5.6;
@@ -600,14 +621,14 @@
   const HPALS = [[[120, 150, 170], [104, 142, 150], [132, 148, 176]], [[172, 104, 84], [158, 118, 92], [190, 160, 120]], [[226, 214, 194], [236, 230, 218], [214, 196, 170]], [[232, 232, 226], [220, 226, 230], [238, 226, 204]], [[88, 100, 120], [96, 92, 104], [80, 104, 110]], [[190, 190, 184], [176, 178, 176], [200, 194, 180]], [[214, 196, 176], [200, 186, 170], [224, 210, 190]], [[232, 232, 230], [226, 232, 238], [236, 230, 222]]];
    
   const mkRnd = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } let a = h | 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = (t + Math.imul(t ^ t >>> 7, 61 | t)) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
-  const HV = [[6, 16, 18, 34, 5, 3.4], [5, 11, 16, 28, 4.6, 3.5], [5, 14, 16, 30, 3.6, 3.0], [4, 10, 18, 36, 3.6, 3.0], [8, 14, 18, 28, 5.2, 3.2], [4, 8, 22, 40, 3.2, 3.0], [4, 7, 28, 40, 5.0, 4.4], [15, 20, 15, 21, 4.2, 3.1]];    
+  const HV = [[6, 16, 18, 34, 5, 3.4], [5, 11, 16, 28, 4.6, 3.5], [5, 14, 16, 30, 3.6, 3.0], [4, 10, 18, 36, 3.6, 3.0], [8, 14, 18, 28, 5.2, 3.2], [3, 5, 16, 26, 3.2, 3.0], [4, 7, 28, 40, 5.0, 4.4], [15, 20, 15, 21, 4.2, 3.1]];    
   const FV = [[22, 40, 9, 12], [24, 50, 8, 11], [24, 40, 9, 14], [28, 50, 8, 11], [24, 44, 8, 10], [20, 34, 10, 15], [24, 40, 8, 11], [24, 46, 6, 9]];    
   const PV = [[32, 56, 3], [34, 60, 4], [30, 50, 5], [30, 46, 4], [30, 48, 2], [30, 44, 2], [36, 60, 6], [34, 56, 3]];    
 
   function urbDims(th, urb) {
     const key = th.key, pal = Math.min(2, th.r3 * 3 | 0);
     if (urb === 'H') {
-      let v = hash(key, 21) * 7 | 0; if (hash(key, 22) < .07) v = 7;
+      let v = hash(key, 21) * 7 | 0; if (hash(key, 22) < .07) v = 7; if (v === 5 && hash(key, 24) < .6) v = 1 + (hash(key, 25) * 3 | 0);    
       const T = HV[v], n = Math.round(T[0] + (T[1] - T[0]) * q3(th.r2)), wm = Math.round(T[2] + (T[3] - T[2]) * q3(th.r1));
       return { kind: 'H', v, wm, n, g0: T[4], fl: T[5], hm: T[4] + (n - 1) * T[5], pal, top: 9, mx: 3 };
     }
@@ -790,6 +811,9 @@
         if (rnd() < .9) for (let x = -hw + 1.5; x < hw - 1.5; x += 2.6 + rnd() * 3) { if (rnd() < .6) k.R(x, yb - 2.05, 2.1, .8, rgb(k.LT([[190, 40, 40], [40, 70, 140], [220, 220, 220], [60, 60, 66], [190, 190, 170]][(rnd() * 5) | 0]))); }
         if (D.lit && rnd() < .7) { g.fillStyle = rgb([255, 236, 190], .22 * D.ni); g.fillRect(-hw, yb - fh + .6, wm, fh - 1.8); }
       }
+      const pc = [[150, 178, 170], [206, 176, 138], [164, 180, 200]][D.pal], np = Math.max(1, Math.round(wm / 5));    
+      for (let i = 0; i < nf; i++) for (let q = 0; q < np; q++) { if (hash(i * 9 + q, 26 + n) < .5) continue; const px = -hw + q * 5 + .2, py = -i * fh - fh, pw = Math.min(4.6, hw - px); if (pw < 1) continue; k.R(px, py + .45, pw, fh - 1.75, rgb(k.SH(pc, f * .5, .2))); g.fillStyle = 'rgba(24,32,44,.32)'; for (let x = px + .25; x < px + pw; x += .5) g.fillRect(x, py + .45, .16, fh - 1.75); }
+      k.R(-hw, top - 1.6, 3.4, D.hm + 1.6, rgb(k.SH(light(pc, .35), f, .2))); for (let i = 0; i < nf; i++) k.R(-hw + 1.1, -i * fh - fh * .72, 1.2, fh * .42, D.lit ? rgb([255, 236, 190], .75 * D.ni) : rgb(k.LT(mix([66, 84, 104], k.sky, .5))));
       g.fillStyle = rgb(k.SH([180, 180, 174], f, .2)); for (let x = -hw; x <= hw + .01; x += 5) g.fillRect(x - .2, top, .4, D.hm);
       g.strokeStyle = rgb(k.SH([170, 170, 164], f * .4, .2), .8); g.lineWidth = Math.max(.15, 2 / ppm); g.beginPath(); for (let i = 0; i < nf - 1; i++) { const yb = -i * fh; g.moveTo(hw - 6, yb - .6); g.lineTo(hw, yb - fh - .6); } g.stroke();
       k.R(-hw - .2, top - .5, wm + .4, .5, rgb(k.SH([176, 176, 170], f, .2)));

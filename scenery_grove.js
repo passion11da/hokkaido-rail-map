@@ -37,7 +37,8 @@
         const wm = ASP[kind](cb[0]) * ht * XS[kind] * (o.type === 5 && kind === 'b' ? 1.5 : 1), W = H * 20 / (o.hq * 1.08) / 1;    
         const wpx = W; const cx0 = (i + .5 + (R() - .5) * .6) / rw.n, half = wm / 2 + 1;
         const x = clamp(cx0 * wpx, half, wpx - half);
-        trees.push({ kind, vi: cb[0], fl: cb[1], tier, x, by: H - HQ * rw.base, ht, wd: wm, row: rw.row });
+        const ex = clamp((x - W / 2) / (W / 2 - 1.7 * mh), -1, 1), base = o.sea === 'W' && rw.row === 0 ? .062 * Math.sqrt(1 - ex * ex) : rw.base;    
+        trees.push({ kind, vi: cb[0], fl: cb[1], tier, x, by: H - HQ * base, ht, wd: wm, row: rw.row });
       }
     }
     const nT = o.thin ? 5 : 18, W = H * 20 / (o.hq * 1.08), edge = x => clamp(Math.min(x, W - x) / (3.5 * mh), .45, 1);
@@ -82,17 +83,22 @@
     if (!o.thin) {
        
       const x0 = 1.8 * mh, x1 = w - 1.8 * mh;
-      g.fillStyle = deep; g.beginPath();
-      const blobs = [];
+      const blobs = [], bl = (x, y, r, rgbA) => { const gr = g.createRadialGradient(x, y, r * .25, x, y, r); gr.addColorStop(0, rgbA[0]); gr.addColorStop(1, rgbA[1]); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
+      if (!snow) { g.fillStyle = deep; g.beginPath(); }
       for (let i = 0; i < 70; i++) {
         const x = x0 + (x1 - x0) * (i + R() * .9) / 70, ed = clamp(Math.min(x - x0, x1 - x) / (2.6 * mh), .25, 1);
         const lv = i % 3 === 0 ? 0 : R(), y = H - HQ * (.1 + (mTop - .1) * lv * (.5 + .5 * ed)), r = mh * (.9 + 1.0 * R()) * (.4 + .6 * ed);
-        g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); blobs.push(x, y, r);
+        if (!snow) { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } blobs.push(x, y, r);
       }
-      g.fill();
-      g.fillStyle = C.col(snow && bareBroad ? [44, 52, 64] : [24, 62, 42], -.3, 0, .55); g.beginPath();
-      for (let i = 0; i < blobs.length; i += 3) if (R() < .4) { const r = blobs[i + 2] * .6; g.moveTo(blobs[i] + r, blobs[i + 1] - r * .3); g.arc(blobs[i], blobs[i + 1] - r * .3, r, 0, TAU); }
-      g.fill();
+      if (snow) {    
+        const hi = bareBroad ? [122, 112, 114] : [64, 84, 78], lo = bareBroad ? [66, 62, 72] : [26, 48, 42], cs = []; for (let q = 0; q < 5; q++) { const m = mix(hi, lo, q / 4); cs.push([C.col(m, -.3, 0, .62), C.col(m, -.3, 0, 0)]); }
+        for (let i = 0; i < blobs.length; i += 3) bl(blobs[i], blobs[i + 1], blobs[i + 2] * 1.9, cs[Math.round(clamp((blobs[i + 1] - (H - HQ * mTop)) / (HQ * (mTop - .1)), 0, 1) * 4)]);
+        for (let q = 0; q < 3; q++) { g.fillStyle = C.col(mix(bareBroad ? [140, 128, 126] : [96, 104, 100], [58, 48, 46], q * .42), -.3, 0, .8); g.beginPath(); for (let i = 0; i < 13; i++) { const x = x0 + (x1 - x0) * (i + R()) / 13, tw = mh * (.035 + .03 * q + .03 * R()), yT = H - HQ * (.34 + .26 * R()); g.moveTo(x - tw, H + 1); g.lineTo(x - tw * .3 + (R() - .5) * tw * 3, yT); g.lineTo(x + tw, H + 1); } g.fill(); }
+      } else {
+        g.fill(); g.fillStyle = C.col([24, 62, 42], -.3, 0, .55); g.beginPath();
+        for (let i = 0; i < blobs.length; i += 3) if (R() < .4) { const r = blobs[i + 2] * .6; g.moveTo(blobs[i] + r, blobs[i + 1] - r * .3); g.arc(blobs[i], blobs[i + 1] - r * .3, r, 0, TAU); }
+        g.fill();
+      }
        
       const cols = [C.col([54, 44, 38], -.6, 0, .85), C.col([92, 78, 66], -.3, 0, .8), C.col(snow ? [150, 148, 150] : [206, 202, 192], 0, .3, .85)];
       for (let k = 0; k < 3; k++) {
@@ -102,7 +108,8 @@
       }
     }
     if (!o.thin) {    
-      const m = g.createLinearGradient(0, 0, w, 0); m.addColorStop(.12, 'rgba(0,0,0,0)'); m.addColorStop(.3, 'rgba(0,0,0,1)'); m.addColorStop(.7, 'rgba(0,0,0,1)'); m.addColorStop(.88, 'rgba(0,0,0,0)');
+      const m = g.createLinearGradient(0, 0, w, 0); if (snow) for (const [p, a] of [[.13, 0], [.22, .22], [.32, .7], [.42, 1]]) { m.addColorStop(p, `rgba(0,0,0,${a})`); m.addColorStop(1 - p, `rgba(0,0,0,${a})`); }    
+      else { m.addColorStop(.12, 'rgba(0,0,0,0)'); m.addColorStop(.3, 'rgba(0,0,0,1)'); m.addColorStop(.7, 'rgba(0,0,0,1)'); m.addColorStop(.88, 'rgba(0,0,0,0)'); }
       g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = m; g.fillRect(0, 0, w, H + 2); g.restore();
     }
     const darken = (a, from) => { const gr = g.createLinearGradient(0, H - HQ * from, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, C.col([4, 12, 12], -1, 0, a)); g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = gr; g.fillRect(0, H - HQ * from, w, HQ * from + 2); g.restore(); };

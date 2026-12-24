@@ -20,11 +20,22 @@
     const bare = se.snow || se.late, birch = kind === 1;
     c.strokeStyle = rgb(air(lit(birch ? [232, 230, 222] : [92, 78, 66], birch ? .6 : 0), km)); c.lineWidth = Math.max(1, h * (birch ? .02 : .03));
     c.beginPath(); c.moveTo(x, y); c.lineTo(x + h * .03, y - h * (bare ? .95 : .6)); c.stroke();
-    if (bare) { if (h >= 9) { c.lineWidth = Math.max(.6, h * .014); c.beginPath(); for (let j = 0; j < 3; j++) { const a = (hash(key, j) - .5) * 1.5, yy = y - h * (.5 + .15 * j); c.moveTo(x + h * .02, yy); c.lineTo(x + Math.sin(a) * h * .22, yy - Math.cos(a) * h * .22); } c.stroke(); } return; }
+    if (bare) {    
+      const haze = birch ? [168, 142, 132] : mix([146, 126, 112], [122, 106, 100], th.r1); c.fillStyle = rgb(air(lit(haze), km), .5); c.beginPath();
+      for (let j = 0; j < 3; j++) { const ex = x + h * .03 + (hash(key, 10 + j) - .5) * h * (birch ? .18 : .34), ey = y - h * (.55 + .13 * j), er = h * (birch ? .13 : .21 - .02 * j); c.moveTo(ex + er, ey); c.ellipse(ex, ey, er, h * .15, 0, 0, 6.3); }
+      c.fill();
+      if (h >= 9) { c.lineWidth = Math.max(.6, h * .014); c.beginPath(); for (let j = 0; j < 4; j++) { const a = (j & 1 ? 1 : -1) * (.35 + .5 * hash(key, j)), yy = y - h * (.4 + .12 * j); c.moveTo(x + h * .02, yy); c.lineTo(x + h * .02 + Math.sin(a) * h * .26, yy - Math.cos(a) * h * .22); } c.stroke(); }
+      return;
+    }
     const leaf = se.autumn ? mix([214, 150, 46], [196, 82, 44], th.r1) : birch ? mix([122, 168, 84], [150, 184, 96], th.r1) : mix([62, 116, 64], [92, 140, 70], th.r1);
     c.fillStyle = rgb(air(lit(leaf), km)); c.beginPath();
     for (let j = 0; j < 4; j++) { const ex = x + (hash(key, 10 + j) - .5) * h * .3, ey = y - h * (.55 + .12 * j), er = h * (.22 - .02 * j); c.moveTo(ex + er, ey); c.ellipse(ex, ey, er, h * .17, 0, 0, 6.3); }
     c.fill();
+    if (h >= 6) {    
+      c.fillStyle = rgb(air(lit(mix(leaf, [232, 226, 130], .32)), km), .8); c.beginPath(); const o = sunX(env.L || {}) >= 0 ? 1 : -1;
+      for (let j = 1; j < 4; j++) { const ex = x + (hash(key, 10 + j) - .5) * h * .3 + o * h * .05, ey = y - h * (.6 + .12 * j), er = h * (.13 - .015 * j); c.moveTo(ex + er, ey); c.ellipse(ex, ey, er, h * .08, 0, 0, 6.3); }
+      c.fill();
+    }
   }
   function cheapTuft(c, th, env, w, hh) {    
     const { se, lit, air } = env, y = th.y;
@@ -152,7 +163,10 @@
         const gold = se.autumn || se.late, bare = se.snow;
         if (bare) {
           c.strokeStyle = rgb(shade([96, 78, 66], 0)); c.lineWidth = Math.max(1, h * .028); c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h * .96); c.stroke();
-          if (big) { c.lineWidth = Math.max(.6, h * .012); c.beginPath(); for (let j = 0; j < 7; j++) { const yy = y - h * (.3 + .095 * j), r = h * .17 * (1 - j / 8) * (.7 + .5 * hash(key, 50 + j)); c.moveTo(x, yy); c.lineTo(x - r, yy + r * .7); c.moveTo(x, yy); c.lineTo(x + r, yy + r * .7); } c.stroke(); }
+          if (big) { c.lineWidth = Math.max(.6, h * .012); c.beginPath(); for (let j = 0; j < 14; j++) {    
+              const s1 = j & 1 ? 1 : -1, yy = y - h * (.22 + .052 * j + .03 * hash(key, 60 + j)), r = h * .2 * (1 - j / 16) * (.55 + .6 * hash(key, 50 + j)), ex = x + s1 * r, ey = yy + r * (.35 - .5 * j / 14); c.moveTo(x, yy); c.quadraticCurveTo(x + s1 * r * .6, yy + r * .35, ex, ey);
+              c.moveTo(x + s1 * r * .5, yy + r * .2); c.lineTo(x + s1 * r * .7, yy + r * .6); if (j % 3) { c.moveTo(x + s1 * r * .65, yy + r * .2); c.lineTo(x + s1 * r * .95, yy - r * .18); }
+            } c.stroke(); }
         } else {
           const base = gold ? mix([226, 176, 62], [208, 138, 44], th.r1) : mix([116, 156, 70], [92, 138, 64], th.r1), two = sx !== 0 && h >= 14 && !env.lite;
           if (h >= 10) { c.fillStyle = rgb(shade([62, 50, 42], 0)); c.fillRect(x - h * .015, y - h * .2, h * .03, h * .2); }
@@ -164,6 +178,7 @@
         c.beginPath(); c.moveTo(x, y); c.lineTo(x + h * .03, y - h * (bare ? .95 : .6)); c.stroke();
         if (bare) {
           if (!big) return;
+          c.fillStyle = rgb(shade(mix([146, 126, 112], [122, 106, 100], th.r1), 0), .38); c.beginPath(); for (let j = 0; j < 4; j++) { const ex = x + h * .02 + (hash(key, 10 + j) - .5) * h * .36, er = h * (.21 - .02 * j); c.moveTo(ex + er, y - h * (.55 + .11 * j)); c.ellipse(ex, y - h * (.55 + .11 * j), er, h * .14, 0, 0, 6.3); } c.fill();    
           c.lineWidth = Math.max(.6, h * .014); c.beginPath();
           for (let j = 0; j < 5; j++) { const a = (hash(key, j) - .5) * 1.5, yy = y - h * (.45 + .1 * j); c.moveTo(x + h * .02, yy); c.lineTo(x + Math.sin(a) * h * .24, yy - Math.cos(a) * h * .22); } c.stroke();
         } else {
@@ -241,8 +256,8 @@
       } else if (th.wood && th.r1 > .5) {    
         mound(mix(col, [40, 70, 44], .35), .88); c.fillStyle = rgb(shade(mix(col, [40, 70, 44], .2), 0), .88); c.beginPath(); c.ellipse(x + w * .45, y - hh * .35, w * .7, hh * .8, 0, 0, 6.3); c.fill();
       } else if (!th.wood && !dead && th.r1 > .84 && w >= 2) {    
-        const kk = w >= 4 ? 3 : 2; c.fillStyle = rgb(shade(mix([76, 130, 60], [100, 150, 70], th.r3), 0), .9);
-        for (let k = 0; k < kk; k++) { c.beginPath(); c.ellipse(x + (k - (kk - 1) / 2) * w * .7, y - hh * (.35 + .12 * (k & 1)), w * .5, hh * .4, 0, 0, 6.3); c.fill(); }
+        const kk = w >= 4 ? 4 : 2, fc0 = mix([76, 130, 60], [100, 150, 70], th.r3);    
+        for (let k = 0; k < kk; k++) { const q = hash(key, 70 + k), q2 = hash(key, 75 + k); c.fillStyle = rgb(shade(mix(fc0, k & 1 ? [150, 186, 96] : [40, 84, 44], .25), 0), .92); c.beginPath(); c.ellipse(x + (k - (kk - 1) / 2 + (q - .5) * .6) * w * .55, y - hh * (.25 + .5 * q2), w * (.24 + .24 * q), hh * (.2 + .16 * q2), (q - .5) * .9, 0, 6.3); c.fill(); }
         if (se.spring && w >= 3) { c.fillStyle = rgb(shade([196, 206, 96], 0), .95); c.beginPath(); c.ellipse(x + w * .5, y - hh * .25, w * .22, hh * .25, 0, 0, 6.3); c.fill(); }    
       } else {    
         mound(col, .88);
@@ -250,15 +265,16 @@
         if (se.spring && th.r2 > .6 && w >= 2) { c.fillStyle = rgb(shade([194, 206, 92], 0), .95); c.beginPath(); c.ellipse(x + w * .5, y - hh * .5, Math.max(.8, w * .12), Math.max(.8, hh * .25), 0, 0, 6.3); c.fill(); }    
       }
     } else if (th.type === 'roll') {
-      const r = .75 * s; if (r < .8) return;
-      const wv = hash(key, 8), wrap = wv < .5 ? [214, 196, 130] : wv < .75 ? [232, 236, 238] : [48, 52, 58];    
+      const r = .75 * s; if (r < 1.8) return;    
+       
+      const wv = hash(key, 8), wrap = wv < .5 ? [214, 196, 130] : wv < .75 ? [226, 230, 232] : [74, 80, 88], face = wv < .5 ? [236, 218, 156] : wv < .75 ? [246, 248, 250] : [104, 110, 120];    
+      const o = hash(key, 9) < .5 ? -1 : 1, hl = r * .95, rx = r * .42, fx = x + o * hl * .75, bx = x - o * hl;
       shadow(x, 1.5, 1.6, 3);
-      c.fillStyle = rgb(shade(wrap, cs * .5)); c.beginPath(); c.ellipse(x, y - r, r * 1.1, r, 0, 0, 6.3); c.fill();
-      if (r >= 2.5 && !env.lite) {
-        c.fillStyle = rgb(shade(wrap, -.8), .55); c.beginPath(); c.ellipse(x - sx * r * .35, y - r * .55, r * .8, r * .4, 0, 0, 6.3); c.fill();
-        c.strokeStyle = rgb(shade(wv < .5 ? [168, 148, 92] : wv < .75 ? [190, 196, 200] : [90, 96, 104], 0), .6); c.lineWidth = Math.max(.6, r * .08);
-        c.beginPath(); c.arc(x, y - r, r * .55, 0, 6.3); c.stroke();
-      }
+      c.fillStyle = se.snow ? 'rgba(84,104,160,.22)' : 'rgba(18,32,22,.26)'; c.beginPath(); c.ellipse(x, y, hl + rx, Math.max(.8, r * .16), 0, 0, 6.3); c.fill();
+      const gr = c.createLinearGradient(0, y - 2 * r, 0, y); gr.addColorStop(0, rgb(shade(mix(wrap, [255, 252, 236], wv < .75 ? .35 : .3), .6))); gr.addColorStop(.45, rgb(shade(wrap, 0))); gr.addColorStop(1, rgb(shade(mix(wrap, [40, 44, 52], .45), -.7)));
+      c.fillStyle = gr; c.beginPath(); c.ellipse(bx, y - r, rx, r, 0, PI / 2, PI * 1.5, o < 0); c.lineTo(fx, y - 2 * r); c.lineTo(fx, y); c.closePath(); c.fill();
+      c.fillStyle = rgb(shade(face, sx * o > 0 ? .5 : -.25)); c.beginPath(); c.ellipse(fx, y - r, rx, r, 0, 0, 6.3); c.fill();
+      if (r >= 3.5) { c.strokeStyle = rgb(shade(mix(wrap, [60, 54, 44], .4), 0), .6); c.lineWidth = Math.max(.6, r * .07); c.beginPath(); c.ellipse(fx, y - r, rx * .55, r * .55, 0, 0, 6.3); if (r >= 5) for (const q of [-.1, -.6]) { c.moveTo(x + o * hl * q, y - 2 * r); c.quadraticCurveTo(x + o * (hl * q + rx * .9), y - r, x + o * hl * q, y); } c.stroke(); }
     } else if (th.type === 'cow') {
       const u = s; if (u < .5) return;
       for (let j = 0; j < 3; j++) {
@@ -296,4 +312,5 @@
     }
   }
   window.RailSceneryParts.thing = thing;
+  window.RailSceneryParts.smallTree = (c, th, env, h, kind) => cheapTree(c, th, env, h / 14, h, kind);    
 })();

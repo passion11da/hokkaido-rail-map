@@ -211,6 +211,7 @@
   }
 
   function movePin() {
+    if (R.pinLabel) R.pinLabel(cur && !pin.hidden ? cur.name : '');
     if (cur && !pin.hidden) { const p = R.toScreen(cur.lon, cur.lat); pin.style.left = p[0] + 'px'; pin.style.top = p[1] + 'px'; }
     if (cur) requestAnimationFrame(movePin);
   }
@@ -244,7 +245,7 @@
     return true;
   }
   function close() {
-    cur = null; el.hidden = true; pin.hidden = true;
+    cur = null; el.hidden = true; pin.hidden = true; if (R.pinLabel) R.pinLabel('');
     try { if (/^#eki=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (_) {   }
   }
 

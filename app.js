@@ -247,6 +247,7 @@
   const NEW_TRACKS = new Set(['北海道新幹線', '都心線']);
   const trackOn = t => t.gone ? mode !== 'now' : !(mode === 'year' && year < 2015 && NEW_TRACKS.has(t.name));
   const kindOf = r => r.ghost && mode === 'year' ? (r.name.includes('急行') ? KIND.express : KIND.local) : r.K;
+  let pinName = '';
   const labelOn = l => mode === 'year' ? (l.hist ? year >= l.b && year <= l.e : year >= l.b && year <= l.e) : l.ghost ? mode !== 'now' && (!l.hist || l.e < 2005) : true;
   let isDay = null, lastSky = { day: 0 }, win = 0, winAuto = false;
   const wcv = $('win'), wctx = wcv.getContext('2d');
@@ -339,7 +340,7 @@
         }
       }
     }
-    const ff = FONT();
+    const ff = FONT(), shown = new Set();    
      
     if (follow) {
       const r = follow.r, K = kindOf(r), col = mix(K.color, K.dayColor, day);
@@ -352,7 +353,7 @@
         c.beginPath(); c.arc(x, y, 2.6, 0, 6.3); c.fillStyle = rgb(k.land); c.fill();
         c.lineWidth = 1.2; c.strokeStyle = rgb(col, .85); c.stroke();
         if (names && !used.some(u => Math.abs(u[0] - x) < 12 * st.name.length + 10 && Math.abs(u[1] - y) < 15)) {
-          used.push([x, y]); c.fillStyle = rgb(k.ink, .85); c.fillText(st.name, x + 7, y - 9);
+          used.push([x, y]); shown.add(st.name); c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = rgb(k.land, .8); c.strokeText(st.name, x + 7, y - 9); c.fillStyle = rgb(k.ink, .85); c.fillText(st.name, x + 7, y - 9);
         }
       }
     }
@@ -401,18 +402,18 @@
     c.textBaseline = 'middle'; c.textAlign = 'left';
     const usedL = [];
     for (const l of labels) {
-      if (!labelOn(l) || (l.hist && zr < 1.7)) continue;
+      if (!labelOn(l) || (l.hist && zr < 1.7) || shown.has(l.name)) continue;
       const gh = l.ghost && !era;
-      const x = sx(l.x), y = sy(l.y);
+      const x = sx(l.x), y = sy(l.y), pin = l.name === pinName, tx = x + (pin ? 27 : 6), ty = y + (pin ? 0 : gh ? 10 : -9);    
       if (x < -60 || x > W + 10 || y < -10 || y > H + 10) continue;
       if (usedL.some(u => Math.abs(u[0] - x) < 13 * l.name.length + 8 && Math.abs(u[1] - y) < 16)) continue;
       usedL.push([x, y]);
       c.beginPath(); c.arc(x, y, 1.8, 0, 6.3);
       c.fillStyle = gh ? rgb(k.ghost, .8) : rgb(k.ink, .75); c.fill();
       c.font = (gh ? '400 11px ' : '500 12px ') + ff;
-      c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = rgb(k.land, .7 * Math.max(day, .8)); c.strokeText(l.name, x + 6, y + (gh ? 10 : -9));    
+      c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = rgb(k.land, .7 * Math.max(day, .8)); c.strokeText(l.name, tx, ty);    
       c.fillStyle = gh ? rgb(k.ghost, .85) : rgb(k.ink, .82);
-      c.fillText(l.name, x + 6, y + (gh ? 10 : -9));
+      c.fillText(l.name, tx, ty);
     }
     if (follow) {
       const x = sx(follow.x), y = sy(follow.y), ph = (performance.now() / 1600) % 1, K = kindOf(follow.r);
@@ -838,7 +839,7 @@
       simNow += ahead * 1000; offset = simNow - Date.now(); trains = compute(secOfDay(simNow)); emit('time');
       const t = trains.find(x => x.id === id); if (t) startFollow(t);
       return t ? 'jumped' : 'none';
-    }, toScreen(lon, lat) { return [sx(lon * COS), sy(lat)]; }, on(f) { listeners.push(f); }, view,
+    }, pinLabel(n) { pinName = n || ''; }, toScreen(lon, lat) { return [sx(lon * COS), sy(lat)]; }, on(f) { listeners.push(f); }, view,
   };
 
    

@@ -281,6 +281,10 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
   #follow.big #rib, #follow.big #bar { width: 100%; }
   #follow.big .f-head h2 { padding-right: 76px; }
   #follow.big #win { height: 33vh; }
+  
+  #follow .scene { display: none; }
+  #follow { --kata: 357px; } #follow.big { --kata: 302px; }
+  #follow #win, #follow.big #win { height: clamp(104px, calc(100vh - var(--notice-h, 40px) - 92px - var(--kata)), 36vh); height: clamp(104px, calc(100svh - var(--notice-h, 40px) - 92px - var(--kata)), 36vh); }
   #zoomIn, #zoomOut { display: none; }
   #zoomBar #zoomAll { border: 0; width: 56px; height: 42px; }
   #zoomBar { bottom: calc(var(--notice-h, 40px) + 72px); }
@@ -289,6 +293,9 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
   html:not(.touring) #stage:has(#follow:not([hidden])) #tourBar .tour-row, #stage:has(#board:not([hidden])) #tourBar .tour-row { display: none; }
   :root[data-kata] #stage:has(#follow:not([hidden])) #time, :root[data-kata] #stage:has(#board:not([hidden])) #time { font-size: 30px; margin-top: 2px; }
   #stage:has(#follow:not([hidden])) #count, #stage:has(#board:not([hidden])) #count, #stage:has(#board:not([hidden])) #searchSlot, #stage:has(#board:not([hidden])) #date { display: none; }
+}
+@media (max-width: 640px) and (min-height: 521px) and (max-height: 620px) {   
+  #follow .dir, #follow .next, #follow #bigBtn { display: none; } #follow .row.sub { flex-wrap: nowrap; overflow-x: auto; } #follow, #follow.big { --kata: 268px; }
 }
 
 @media (max-height: 520px) {

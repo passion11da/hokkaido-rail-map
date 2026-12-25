@@ -13,7 +13,20 @@
     const dec = (s, k) => { const a = new Int16Array(s.length / 2); for (let i = 0; i < a.length; i++) a[i] = (idx[s[2 * i]] * 90 + idx[s[2 * i + 1]]) * 4; return a; };
     parts[id] = { step: o.step, n: o.n, L: o.L, E: o.E, land: o.land, flag: o.flag, elev: dec(o.elev), rail: dec(o.rail) };
   };
+   
+  let LIVE = false; const eraNow = () => LIVE && P.sotoView && P.soto ? P.sotoView.era : 'now', ERAS = {};
+  const sotoOf = (id, sc) => { const S = P.soto ? P.soto(id) : null; return S && S.n === sc.n ? S : null; };
+   
   function get(route) {
+    const sc = base(route), e = eraNow(); if (!sc || e === 'now') return sc;
+    const key = e + route.id; if (ERAS[key]) return ERAS[key];
+    const S = sotoOf(route.id, sc); if (!S) return sc;
+    const v = Object.create(sc); v.far7 = null; v.gentle = null; v.now = sc; if (e === '76') v.land = S.land; else v.ratio = S.ratio;
+    return ERAS[key] = v;
+  }
+   
+  const X76 = {}, xtra = id => { const X = P.extra ? P.extra(id) : null; if (!X || eraNow() !== '76') return X; return X76[id] || (X76[id] = { n: X.n, urb: () => '', did: () => false, lakes: X.lakes, airports: [] }); };
+  function base(route) {
     const id = route.id;
     if (parts[id] === undefined) {
       parts[id] = null;
@@ -268,8 +281,9 @@ const TILE_MIN = { paddy: 30, wood: 22 };
   };
   TILE.mtn = (g, w, h, rnd, E) => {    
     const { se, lit } = E;
-    const dk = se.snow ? lit([40, 62, 74], 1) : se.autumn ? lit([96, 70, 40]) : lit([20, 48, 36]), lt = se.snow ? lit([250, 252, 255], 1) : se.autumn ? lit([226, 150, 60]) : lit([120, 160, 84]);
-    for (let j = 0; j < 150; j++) { const x = rnd() * w, y = rnd() * h, r = 3 + 6 * rnd(), c1 = rnd() < .55 ? dk : lt; g.fillStyle = rgb(c1, .2 + .22 * rnd());
+    const dk = se.snow ? lit([40, 62, 74], 1) : se.autumn ? lit([96, 70, 40]) : se.late ? lit([74, 66, 60]) : lit([20, 48, 36]), lt = se.snow ? lit([250, 252, 255], 1) : se.autumn ? lit([226, 150, 60]) : se.late ? lit([170, 156, 138]) : lit([120, 160, 84]);
+    for (let j = 0; j < 150; j++) { const x = rnd() * w, y = rnd() * h, r = se.late ? 1 + 1.8 * rnd() : 3 + 6 * rnd(), c1 = rnd() < .55 ? dk : lt;    
+       g.fillStyle = rgb(c1, .2 + .22 * rnd());
       wrapDraw(g, w, h, x, y, r * 1.6, (X, Y) => { g.beginPath(); g.ellipse(X, Y, r, r * 1.35, 0, 0, TWO_PI); g.fill(); }); }
     g.lineCap = 'round';
     for (let j = 0; j < 16; j++) { const x = rnd() * w, y0 = rnd() * h * .5, L = 30 + 60 * rnd(), lean = (rnd() - .5) * 14, dark = j % 3 !== 0; g.strokeStyle = rgb(dark ? dk : lt, dark ? .34 : .26); g.lineWidth = 1.4 + 2.4 * rnd();
@@ -503,10 +517,13 @@ const TILE_MIN = { paddy: 30, wood: 22 };
   const forestAt = (sc, i, side) => { const l = k => sc.land[nI(sc, i) * 14 + side * 7 + k]; return l(0) !== 'w' ? 0 : l(1) === 'w' ? 2 : 1; };
   const townAt = (sc, i, side, XD) => {
     let b = 0, n = 0; for (let a = -4; a <= 4; a += 2) for (let k = 0; k < 3; k++) { n++; const l = sc.land[nI(sc, i + a) * 14 + side * 7 + k]; if (l === 'b') b++; else if (l === 'r') b += .5; }
-    return Math.min(.92, .1 + .6 * b / n + (XD && XD.did(nI(sc, i)) ? .24 : 0));
+    return Math.min(.92, .1 + .6 * b / n + (XD && XD.did(nI(sc, i)) ? .24 : 0)) * (sc.ratio ? sc.ratio(nI(sc, i), side) : 1);
   };
   const cutAt = (sc, i) => { i = nI(sc, i); const f = sc.flag[i]; if (f === 't' || f === 'b' || f === 'v') return 0; const D = sc.elev[i * 17] - sc.rail[i]; return D < 4 ? 0 : Math.min(2.8, 1 + (D - 4) * .16 + 1.1 * hash(i >> 2, 1420)); };    
-  function draw(c0, W, H, t, o) {
+   
+  function withView(fn, view) { const a = LIVE, v = P.sotoView; LIVE = true; if (view) P.sotoView = Object.assign({ era: 'now', data: false }, view); try { return fn(); } finally { LIVE = a; P.sotoView = v; } }
+  function draw(c, W, H, t, o) { return o.view ? withView(() => drawAll(c, W, H, t, o), o.view) : drawAll(c, W, H, t, o); }
+  function drawAll(c0, W, H, t, o) {
     let c = c0;    
      
      
@@ -516,9 +533,12 @@ const TILE_MIN = { paddy: 30, wood: 22 };
      
     let fogA = 0;
     if (!o.still && P.bakeForget && !P.noFog) {    
-      const tn = performance.now(), sk = o.month + '|' + t.r.id + '|' + o.win, jump = warm.k !== sk || Math.abs(t.d - warm.d) > .4 || Math.abs((o.now || 0) - warm.now) > 25 * 60e3;
+      const tn = performance.now(), sk = o.month + '|' + t.r.id + eraNow() + '|' + o.win, jump = warm.k !== sk || Math.abs(t.d - warm.d) > .4 || Math.abs((o.now || 0) - warm.now) > 25 * 60e3;
       const again = jump && warm.k === sk && tn - warm.tj < 1500; if (jump) warm.tj = tn;    
-      if (again) { warm.on = false; warm.t1 = -1e9; } else if (jump) { if (warm.k.split('|')[0] !== String(o.month) || Math.abs((o.now || 0) - warm.now) > 25 * 60e3) P.bakeForget(); if (P.groveTick) P.groveTick(true); warm.on = true; warm.t0 = tn; warm.ok = 0; warm.k = sk; }
+       
+      const bk0 = o.month + '|' + t.r.id + '|' + o.win, turn = warm.b === bk0 && warm.e !== eraNow() && Math.abs(t.d - warm.d) < .4; warm.b = bk0; warm.e = eraNow();
+      if (jump) { warm.pic = null; if (turn && c0.canvas && c0.canvas.width) { const v = warm.cv || (warm.cv = document.createElement('canvas')); v.width = c0.canvas.width; v.height = c0.canvas.height; v.getContext('2d').drawImage(c0.canvas, 0, 0); warm.pic = v; } }
+      if (again && !warm.pic) { warm.on = false; warm.t1 = -1e9; } else if (jump) { if (warm.k.split('|')[0] !== String(o.month) || Math.abs((o.now || 0) - warm.now) > 25 * 60e3) P.bakeForget(); if (P.groveTick) P.groveTick(true); warm.on = true; warm.t0 = tn; warm.ok = 0; warm.k = sk; }
       warm.d = t.d; warm.now = o.now || 0; if (P.groveTick) P.groveTick(false);
       if (warm.on) { warm.ok = short === 0 && tn - warm.t0 > 60 && get(t.r) ? warm.ok + 1 : 0; if (warm.ok >= 3 || tn - warm.t0 > 4000) { warm.on = false; warm.t1 = tn; } }
       P.warming = warm.on;    
@@ -551,7 +571,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
       return far7[q] = v;
     };
      
-    let XD = P.extra ? P.extra(t.r.id) : null; if (XD && XD.n < sc.n - 2) XD = null;
+    let XD = xtra(t.r.id); if (XD && XD.n < sc.n - 2) XD = null;
     const urbAt = XD ? (i, k) => XD.urb(ci(i), side, k) : null;
     const elevE = (i, j) => sc.elev[ci(i) * 17 + 1 + side * 8 + j];
      
@@ -607,7 +627,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     const shadeA = o.lite ? 0 : wx.shade * clamp((day - .5) * 2, 0, 1) * (1 - L.low * .7) * (se.snow ? .6 : .72);    
     const veOf = z => 1 + .5 * clamp((z - 300) / 700, 0, 1);
     const useLayers = !o.lite && !o.still, q50 = v => Math.round(v * 50), qc = a => (a[0] / 3 | 0) + ',' + (a[1] / 3 | 0) + ',' + (a[2] / 3 | 0);
-    const farKey = useLayers ? [t.r.id, side, fwd, W, H, hz, Math.round(f), se.m, lightKey, q50(day), q50(L.low), q50(bk), q50(sx), q50(moonA), qc(SK.air), qc(SK.bot), calm ? 1 : 0, XD ? 1 : 0, wx.n].join('|') : '';
+    const farKey = useLayers ? [t.r.id, eraNow(), side, fwd, W, H, hz, Math.round(f), se.m, lightKey, q50(day), q50(L.low), q50(bk), q50(sx), q50(moonA), qc(SK.air), qc(SK.bot), calm ? 1 : 0, XD ? 1 : 0, wx.n].join('|') : '';
      
     const HZD = t.r.kind === 'subway' ? null : getHorizon(t.r.id), H0 = HZD && HZD.n > 1 ? hzHere(HZD, t.d) : null;
     let wa = 0;
@@ -640,7 +660,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
          
         const dx = x1 - lx, n = o.lite ? 1 : Math.min(j === 7 ? 12 : 8, Math.max(1, Math.round(Math.abs(dx) / (j === 7 ? 4 : 6))));
         if (n > 1 && !(ly >= hz && y1 >= hz)) {
-          const amp = (j === 7 ? .075 : j === 6 ? .06 : .05) * (hz - Math.min(ly, y1)) + .6;
+          const amp = Math.min(H * .013, (j === 7 ? .075 : j === 6 ? .06 : .05) * (hz - Math.min(ly, y1))) + .6;    
           for (let q = 1; q < n; q++) {
             const u = q / n, nz = (hash(li * 16 + q, j + 60) - .5) * 2 + .5 * (hash(li * 32 + q * 2 + 1, j + 61) - .5) * 2 + .35 * (hash(li * 64 + q * 3 + 2, j + 62) - .5) * 2;
             const yy = Math.min(ly + (y1 - ly) * u + nz * amp * Math.sin(Math.PI * u) ** .5, hz + 1), xx = lx + dx * u;
@@ -684,13 +704,13 @@ const TILE_MIN = { paddy: 30, wood: 22 };
         c.fill();
       }
       if (!o.lite && j !== 7 && xs.length > 1) {    
-        const zy = z => py(z, km, veOf(z)), aa = (1 - h1 * .8) * (1 - .4 * bk), rg = (z0, z1, col, a) => { if (a * aa < .02) return; const y0 = Math.max(-2, zy(z1)), y1 = Math.min(hz + 2, zy(z0)); if (y1 > y0) { c.fillStyle = rgb(lit(col, se.snow ? 1 : 0), a * aa); c.fillRect(X0, y0, WL, y1 - y0); } };
+        const zy = z => py(z, km, veOf(z)), aa = (1 - h1 * .8) * (1 - .4 * bk), rg = (z0, z1, col, a) => { if (a * aa < .02) return; const y0 = Math.max(-2, zy(z1)), y1 = Math.min(hz + 2, zy(z0)); if (y1 <= y0) return; const q = lit(col, se.snow ? 1 : 0), m = Math.max(6, (zy(z0) - zy(z1)) * .42), g0 = y0 - m, g1 = y1 + (z0 > 0 ? m : 0), G = c.createLinearGradient(0, g0, 0, g1), sp = Math.max(1, g1 - g0); G.addColorStop(0, rgb(q, 0)); G.addColorStop(clamp(2 * m / sp, 0, .5), rgb(q, a * aa)); if (z0 > 0) { G.addColorStop(clamp(1 - 2 * m / sp, .5, 1), rgb(q, a * aa)); G.addColorStop(1, rgb(q, 0)); } c.fillStyle = G; c.fillRect(X0, g0, WL, g1 - g0); };    
         if (se.snow) { rg(0, 700, [30, 50, 58], .5); rg(700, 1300, [90, 112, 150], .22); }    
         else if (se.autumn) { rg(0, 350, [58, 82, 52], .3); rg(350, 600, [214, 150, 52], .34); rg(600, 1300, [172, 70, 38], .42); rg(1300, 3000, [128, 112, 100], .4); }    
         else if (se.late) { rg(0, 400, [70, 74, 58], .3); rg(400, 1300, [112, 92, 74], .3); rg(1300, 3000, [126, 116, 108], .38); }
         else { rg(0, 800, [20, 50, 36], .26); rg(800, 1350, [128, 170, 92], .3); rg(1350, 3000, [138, 126, 112], .42); }    
         const tp = j === 5 ? tilePat(c, env, 'mtn', 0) : null;    
-        if (tp) { const sc2 = clamp(4.6 / km, .3, .8); tp.setTransform({ a: sc2, b: 0, c: 0, d: sc2, e: px(0, km), f: 0 }); c.globalAlpha = (se.snow || se.late ? .42 : .85) * aa; c.fillStyle = tp; c.imageSmoothingEnabled = false; c.fillRect(X0, Math.max(-2, top - 2), WL, hz - Math.max(-2, top - 2) + 2); c.imageSmoothingEnabled = true; c.globalAlpha = 1; }
+        if (tp) { const sc2 = clamp(4.6 / km, .3, .8); tp.setTransform({ a: sc2, b: 0, c: 0, d: sc2, e: px(0, km), f: 0 }); c.globalAlpha = (se.late ? .25 : se.snow ? .42 : .85) * aa; c.fillStyle = tp; c.imageSmoothingEnabled = false; c.fillRect(X0, Math.max(-2, top - 2), WL, hz - Math.max(-2, top - 2) + 2); c.imageSmoothingEnabled = true; c.globalAlpha = 1; }
       }
       if (!o.lite && jx.length > 2) {    
         const dkS = [], ltS = [], ha = 1 - h1 * .55;
@@ -734,13 +754,14 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     }
 
      
-    const GD = P.guideTowers && !o.lite && H0 && sc.flag[ci(Math.round(pos))] !== 't', towers = GD ? P.guideTowers({ x0: H0.x, y0: H0.y, cos: HZD.cos, eye, wa, half: Math.atan(W / 2 / f) * 1.08, near: nearTan(sc, side, eye, pos, fwd) }) : [];
-    const guideOn = o.names !== false && (!P.guide || P.guide.on);
+    const GD = P.guideTowers && !o.lite && H0 && sc.flag[ci(Math.round(pos))] !== 't', towers = GD ? P.guideTowers({ x0: H0.x, y0: H0.y, cos: HZD.cos, eye, wa, half: Math.atan(W / 2 / f) * 1.08, near: nearTan(sc, side, eye, pos, fwd) }).filter(T => eraNow() !== '76' || T.kind === 'tv') : [];    
+    const dataOn = LIVE && P.sotoView && P.sotoView.data && !o.lite && t.r.kind !== 'subway';    
+    const guideOn = o.names !== false && (!P.guide || P.guide.on) && !dataOn;
     const labels = H0 && P.mapPeaks && W >= 420 && guideOn ? farLabels(t, sc, side, H0, HZD, wa, W, f, eye, XD, !!o.still, towers, night >= .8) : [];
      
     const MD = !o.lite && P.map && t.r.kind !== 'subway' ? P.map(t.r.id) : null, zEdge = (e, d) => (elevAt(Math.floor(e), d) + elevAt(Math.ceil(e), d)) / 2;
     const zAtI = (i, d) => { const a = Math.floor(i + .5) - .5, u = i - a; return zEdge(a, d) * (1 - u) + zEdge(a + 1, d) * u; };
-    const GM = MD && { M: MD, near: MD.x.filter(x => Math.abs(x[0] - t.d) < .6), side, pos, step: sc.step, px, py, hz, W, H, f, fwd, se, lit, air, night, now: o.now || 0, hour: ((o.now || 0) / 3600e3 + 9) % 24, eye, flag: i => sc.flag[ci(i)], landAt: (i, k) => land(i, k), things: null, zAt: zAtI,
+    const GM = MD && eraNow() !== '76' && { M: MD, near: MD.x.filter(x => Math.abs(x[0] - t.d) < .6), side, pos, step: sc.step, px, py, hz, W, H, f, fwd, se, lit, air, night, now: o.now || 0, hour: ((o.now || 0) / 3600e3 + 9) % 24, eye, flag: i => sc.flag[ci(i)], landAt: (i, k) => land(i, k), things: null, zAt: zAtI,
       yAt: (i, d) => { let k = 0; while (k < 6 && d > edge(k)) k++; const dF = edge(k), dN = k ? edge(k - 1) : .012, zF = zAtI(i, dF); let zN = zAtI(i, dN); if (!k) zN = Math.min(zN, eye + (zF - eye) * dN / dF - .3); return py(zF + (zN - zF) * (dF - d) / (dF - dN), d); } };
      
      
@@ -803,6 +824,8 @@ const TILE_MIN = { paddy: 30, wood: 22 };
         }
       }
     };
+    const SO = P.soto && !o.lite && t.r.kind !== 'subway' ? sotoOf(t.r.id, sc) : null, pubNow = [];
+    const pubAt = (i, k, dN, dF) => { if (!SO || o.lite || eraNow() === '76' || nearStop && k === 0) return null; const a = (i - .5) * sc.step - 1e-6, z = a + sc.step; let r = null; for (const b of SO.b) { if (b[0] < a) continue; if (b[0] >= z) break; if (b[1] === side && Math.max(50, b[2]) >= dN * 1000 && Math.max(50, b[2]) < dF * 1000) (r = r || []).push(b); } return r; };
     const flagHere = sc.flag[ci(Math.round(pos))] || '';
     for (let k = 6; k >= 0; k--) {
       if (k <= 3 && towers.length) for (const T of towers) if (!T.done && (T.d > edge(k) || k === 0)) { T.done = true; P.guideTower(c, T, { f, W, hz, lit, air, night, wa, eye }); }    
@@ -1162,15 +1185,11 @@ const TILE_MIN = { paddy: 30, wood: 22 };
             c.fillStyle = se.snow ? rgb(lit([196, 204, 220], 1), .45) : rgb(mix(col, lit(se.autumn || se.late ? [96, 84, 48] : [52, 86, 44]), .5), .6);
             c.beginPath(); c.moveTo(xF, yF); c.lineTo(xN, yN + 1); c.lineTo(xN - sd * wN, yN + 1); c.lineTo(xF - sd * wF, yF); c.closePath(); c.fill();
             if (wind && k >= 3) {    
-              const m = k <= 3 ? 5 : 3, pal = se.snow ? [[58, 74, 70], [72, 84, 84]] : se.autumn ? [[50, 84, 52], [38, 66, 46], [64, 78, 44]] : se.late ? [[70, 80, 56], [120, 96, 62]] : [[34, 70, 44], [52, 92, 54], [40, 78, 50]];
+              const m = k <= 3 ? 5 : 3;
               for (let q = 0; q < m; q++) {
-                const v = (q + .3 + .5 * hash(i * 9 + q, k + 1510)) / m, dd = cpt(sd < 0 ? 0 : 1, v), s3 = f / (dd * 1000), hq = s3 * (9 + 9 * hash(i * 5 + q, k + 1520)), wq = hq * (.45 + .2 * hash(i * 7 + q, k + 1530));
+                const v = (q + .3 + .5 * hash(i * 9 + q, k + 1510)) / m, dd = cpt(sd < 0 ? 0 : 1, v), s3 = f / (dd * 1000), hq = s3 * (9 + 9 * hash(i * 5 + q, k + 1520));
                 if (hq < 2) continue;
-                const cc = pal[(hash(i * 3 + q, k + 1540) * pal.length) | 0], bc = air(lit(cc, se.snow ? 1 : 0), dd), con = hash(i * 13 + q, k + 1550) < .55;
-                c.fillStyle = rgb(bc); c.beginPath();
-                if (con) { c.moveTo(X - wq / 2, Y + 1); c.lineTo(X, Y - hq); c.lineTo(X + wq / 2, Y + 1); } else { c.ellipse(X, Y - hq * .5, wq * .55, hq * .5, 0, 0, TWO_PI); }
-                c.closePath(); c.fill();
-                if (se.snow) { c.fillStyle = rgb(air(lit([238, 242, 250], 1), dd), .75); c.beginPath(); c.moveTo(X, Y - hq); c.lineTo(X + wq * .4, Y - hq * .5); c.lineTo(X - wq * .4, Y - hq * .5); c.closePath(); c.fill(); }
+                P.smallTree(c, { dk: dd, x: X, y: Y + 1, key: i * 13 + q * 5 + k, r1: hash(i * 3 + q, k + 1540) }, env, hq, hash(i * 13 + q, k + 1550) < .55 ? 0 : 2);    
               }
             }
           }
@@ -1191,7 +1210,11 @@ const TILE_MIN = { paddy: 30, wood: 22 };
                 c.stroke();
               }
             };
-            if (!wF) bank(lF, k + 1520, xaF, bA, ya, xbF, bB, yb, .5);
+            if (!wF) {
+              bank(lF, k + 1520, xaF, bA, ya, xbF, bB, yb, .5);
+              const sg = Math.sign(xbF - xaF) || 1, end = (x, t0, b0, s) => { const hm = b0 - t0; if (hm > 4) late.push(() => { const g0 = lF === 'w' ? mix(ground('G', se, i, k + 1), ground('w', se, i, k + 1), .5) : ground(lF, se, i, k + 1), sn = se.snow ? 1 : 0, gB = c.createLinearGradient(0, t0, 0, b0 + 2); gB.addColorStop(0, rgb(air(lit(g0, sn), dF))); gB.addColorStop(1, rgb(air(lit(mix(g0, sn ? [150, 172, 212] : [40, 50, 34], .5), sn), dF))); c.fillStyle = gB; c.beginPath(); c.moveTo(x, t0); c.quadraticCurveTo(x + s * hm * 1.6, t0 + hm * .15, x + s * hm * 3.4, b0 + 1.5); c.lineTo(x, b0 + 1.5); c.fill(); }); };    
+              if (!'Sl'.includes(land(i - 1, k))) end(xaF, bA, ya, -sg); if (!'Sl'.includes(land(i + 1, k))) end(xbF, bB, yb, sg);
+            }
             if (!'Sl'.includes(land(i - 1, k))) bank(land(i - 1, k), k + 1540, xaF, bA, ya, xaN, Math.min(yaN, py(av(i, dN), dN)), yaN, .4);
             if (!'Sl'.includes(land(i + 1, k))) bank(land(i + 1, k), k + 1560, xbF, bB, yb, xbN, Math.min(ybN, py(av(i + 1, dN), dN)), ybN, .4);
             if (CL) cy0 = Math.min(cy0, bA, bB) - 2;
@@ -1427,10 +1450,17 @@ const TILE_MIN = { paddy: 30, wood: 22 };
           let cnt = cls === 'w' ? [16, 24, 26, 0][k] : cls === 'b' ? [2, 4, 5, 6][k] : (cls === 'f' || cls === 'p' || cls === 'g' || cls === 'G') ? 3 : 0;
            
           if (ub && ub !== 'L') cnt = ub === 'H' ? [1, 3, 3, 4][k] : ub === 'D' ? [4, 6, 8, 9][k] : ub === 'F' ? 1 + (hash(i, k + 1950) < .5 ? 1 : 0) : ub === 'P' ? 1 : ub === 'K' ? [6, 8, 8, 0][k] : 0;
+          if (cls === 'b' && sc.ratio && ub !== 'K') cnt *= sc.ratio(ci(i), side);    
+          const pubs = cls === 'b' || k <= 2 ? pubAt(i, k, dN, dF) : null; if (pubs && ub === 'P') cnt = 0;    
            
           const rows = P.grove && cls === 'w' && k <= (o.lite ? 1 : 2) ? 'w' : (!o.lite || k <= 1) && cls === 'b' && (!ub || ub === 'L') ? 'b' : '';
           if (rows === 'w') cnt = [3, 3, 2][k]; else if (rows === 'b') cnt = 0;
           if (rows) depthRows(rows, i, k, dN, dF, gY);
+          if (pubs) for (const b of pubs) {    
+            const dk = clamp(b[2] / 1000, Math.max(dN, .05), dF * .99), u = clamp(b[0] / sc.step - i + .5, 0, 1), x = W / 2 + fwd * f * (b[0] - t.d) / dk; if (Math.abs(x - W / 2) > W * .5 + f * .04 / dk) continue;
+            const h = [hash(Math.round(b[0] * 100), 1970), hash(b[2], 1971), hash(b[2], 1972)], th = { type: 'house', urb: 'P', pv: (b[3] === 's' ? [0, 1, 7][h[0] * 3 | 0] : b[3] === 'h' ? [2, 6][h[0] * 2 | 0] : 3), x, dk, y: gY(u, dk), r1: h[1], r2: h[0], r3: h[2], key: Math.round(b[0] * 1000) + 7 };
+            things.push(th); pubNow.push([b, th]);
+          }
           for (let j = 0; j < cnt; j += o.lite ? 2 : 1) {
             const r1 = hash(i * 13 + j, k + 1), r2 = hash(i * 17 + j, k + 31), r3 = hash(i * 19 + j, k + 61);
             let type = cls === 'w' ? 'tree' : cls === 'b' ? (ub === 'K' ? 'tree' : 'house') : null;
@@ -1492,15 +1522,15 @@ const TILE_MIN = { paddy: 30, wood: 22 };
       for (const q of labels) {
         const x = W / 2 + f * Math.tan(q.rel), y = hz - f * q.tn * veOf(q.z); if (q.row == null || o.still) q.row = Math.max(gT, y - fs * 1.9);    
         q.row += (Math.max(gT, y - fs * 1.9) - q.row) * .02; const tall = q.tower && y - gT < fs; if (!tall && y - gT < 3) { q.full = false; continue; }    
-        c.font = `500 ${fs}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; const w1 = c.measureText(q.n).width; c.font = `${Math.round(fs * .78)}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; const m = q.tower ? '' : q.z.toLocaleString('en-US') + 'm', w2 = c.measureText(m).width, ww = (w1 + (m ? w2 + 5 : 0)) / 2;
+        c.font = `700 ${fs}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; const w1 = c.measureText(q.n).width; c.font = `500 ${Math.round(fs * .88)}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; const m = q.tower ? '' : q.z.toLocaleString('en-US') + 'm', w2 = c.measureText(m).width, ww = (w1 + (m ? w2 + 5 : 0)) / 2;
          
         const hit = yy => used.some(u => Math.abs(u[0] - x) < u[1] + ww + (q.full ? 22 : 8) && Math.abs(u[2] - yy) < fs * 1.25); let lv = q.lv || 0, yT = 0, ok = false;
         for (const v of [lv, 1 - lv]) { yT = tall ? gT + v * fs * 1.4 : Math.max(gT, Math.min(q.row, y - fs)) - v * fs * 1.4; if (v && yT < gT) { yT += v * fs * 1.4 * 2; if (y - yT < 3) continue; } if (!hit(yT)) { ok = true; q.lv = v; break; } }
         if (o.still && !ok) continue; q.full = !ok; if (!ok) { yT = q.yT == null ? yT : q.yT; } else { q.yT = q.yT == null || o.still ? yT : q.yT + (yT - q.yT) * .12; yT = q.yT; used.push([x, ww, yT]); }
         if (q.a <= .01) continue;
         c.globalAlpha = q.a * q.a * (3 - 2 * q.a); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1; if (!tall) { c.beginPath(); c.moveTo(x, y - 2); c.lineTo(x, yT + 5); c.stroke(); }
-        c.textBaseline = 'alphabetic'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(24,44,76,.42)'; c.lineWidth = 3; c.fillStyle = 'rgba(255,255,255,.96)';
-        if (m) { c.strokeText(m, x - ww + w1 + 5, yT); c.fillText(m, x - ww + w1 + 5, yT); } c.font = `500 ${fs}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; c.strokeText(q.n, x - ww, yT); c.fillText(q.n, x - ww, yT); c.globalAlpha = 1;
+        c.textBaseline = 'alphabetic'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(18,36,64,.62)'; c.lineWidth = fs * .26; c.fillStyle = 'rgba(255,255,255,.98)';
+        if (m) { c.strokeText(m, x - ww + w1 + 5, yT); c.fillText(m, x - ww + w1 + 5, yT); } c.font = `700 ${fs}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; c.strokeText(q.n, x - ww, yT); c.fillText(q.n, x - ww, yT); c.globalAlpha = 1;
       }
     }
      
@@ -1528,7 +1558,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
         for (let j = 1; j <= 40; j++) { if (sc.flag[ci(iNow - j * stepDir)] !== 't') { enterKm = j * sc.step; break; } }
       }
     }
-    const nearLand = land(i0, 0), R = RL && {
+    const nearLand = land(i0, 0), R = RL && { noRoad: eraNow() === '76',
       c, W, H, hz, f, fwd, ahead: fwd, d: t.d, v: t.v || 0, eyeZ: eye, py, lit, air, day, night, L, se, now: o.now, lite: !!o.lite, lightKey,
       landNear: nearLand === 'r' || nearLand === 'o' ? land(i0, 1) : nearLand, flag: flNow === 'c' || (mouth && flNow === 't') ? '' : flNow, exitKm, enterKm, spanKey: spanI,
       did: !!(XD && XD.did(i0)), urbNear: urbAt ? urbAt(i0, 0) : '',    
@@ -1663,7 +1693,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     if (RL) {
       const OP = P.opts || {}, wOn = o.weather != null ? o.weather : OP.weather, fr = o.frame != null ? o.frame : OP.frame;
       if (P.air && wOn && !o.lite && tn < 1) { if (mouth) { c.save(); c.beginPath(); c.rect(mouth.right ? 0 : mouth.x, 0, mouth.right ? mouth.x : W, H); c.clip(); } P.air(R, wOn); if (mouth) c.restore(); }    
-      if (fogA > 0 && tn < .5) {    
+      if (fogA > 0 && tn < .5 && !warm.pic) {    
         const fg = c.createLinearGradient(0, 0, 0, H), w1 = lit([226, 234, 242], .5), w2 = lit([206, 214, 216], .5); fg.addColorStop(0, rgb(mix(SK.air, w1, .55))); fg.addColorStop(.58, rgb(mix(SK.bot, w1, .5))); fg.addColorStop(.66, rgb(mix(lit(se.snow ? [232, 238, 246] : se.grass), w2, .62))); fg.addColorStop(1, rgb(mix(lit(se.snow ? [220, 228, 240] : se.grass), w2, .5)));
         c.globalAlpha = fogA * fogA * (3 - 2 * fogA); c.fillStyle = fg; c.fillRect(0, 0, W, H); c.globalAlpha = 1;
       }
@@ -1672,8 +1702,21 @@ const TILE_MIN = { paddy: 30, wood: 22 };
           return g[0] ? P.guideHere({ lon: g[0], lat: g[1], wa, flag: sc.flag[ci(iG)], near: nb, lake: lk ? lk.name : '', sea, blocked: viewBlocked(t, sc, side, XD, null), cur: P.guideNow(), peaks: labels.filter(q => !q.tower && !q.full && q.a > .5).sort((a, b) => b.tn - a.tn).map(q => q.n) }) : null; };
         P.guideCaption(c, W, H, P.frameGlass && fr && fr !== 'none' ? P.frameGlass(fr, W, H) : null, look, t.r.id + side + t.dir, !!o.still, !guideOn || nearStop || !!(o.passing && P.near && P.near.pass > .3));
       }
+      if (guideOn && !cutHere && flNow !== 't' && W >= 420 && P.sotoTag) {    
+        let n = 0; for (const [b, th] of pubNow.sort((a, q) => a[1].dk - q[1].dk)) {
+          const e = clamp(Math.min(th.x, W - th.x) / (W * .1), 0, 1); if (e <= 0 || n >= 2 || openness(sc, b[0], side, XD) < .3) continue; n++;
+          c.globalAlpha = e; P.sotoTag(c, b[4], th.x, clamp(th.y - f * 17.5 / (th.dk * 1000), H * .11, hz - 6), W, H); c.globalAlpha = 1;
+        }
+      }
+      if (dataOn && flNow !== 't' && P.sotoLabels && W >= 260) {    
+        const gb = P.frameGlass && fr && fr !== 'none' ? P.frameGlass(fr, W, H) : { x: 0, y: 0, w: W, h: H }, old = SO && SO.land;
+        P.sotoLabels(c, { W, H, top: gb.y, left: gb.x, right: gb.x + gb.w, era: eraNow(), now: (i, k) => (sc.now || sc).land[i * 14 + side * 7 + k], old: old ? (i, k) => old[i * 14 + side * 7 + k] : null,
+          pt: (k, x) => { const km = sc.L[k], i = ci(Math.round(pos + (x - W / 2) * fwd * km / f / sc.step)); return { i, y: py(elevAt(i, km), km) }; } });
+      }
+      if (eraNow() !== 'now' && SO && P.sotoEra && H >= 110) P.sotoEra(c, W, H, P.frameGlass && fr && fr !== 'none' ? P.frameGlass(fr, W, H) : null, eraNow());
       RL.glass(R);
       if (P.frame && fr && fr !== 'none') P.frame(R, fr);
+      if (warm.pic && !o.still) { if (fogA > 0) { c.globalAlpha = fogA * fogA * (3 - 2 * fogA); c.drawImage(warm.pic, 0, 0, W, H); c.globalAlpha = 1; } else warm.pic = null; }
       return;
     }
     const refl = Math.max(night > .3 ? (night - .3) / .7 * .9 : 0, tn * .45);
@@ -1760,7 +1803,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
   function farLabels(t, sc, side, H0, h, wa, W, f, eye, XD, still, towers, night) {
     const half = Math.atan(W / 2 / f), find = () => peaksAt(t, sc, side, H0, h, wa, half * .96, eye).filter(p => !night && !(P.guideBehind && P.guideBehind(p, towers))).slice(0, 6).concat(towers.filter(p => Math.abs(p.rel) < half * .96));
     if (still) { const bl = viewBlocked(t, sc, side, XD, null); return find().filter(p => !bl || p.tower).sort((a, b) => (b.tower ? 1 : 0) - (a.tower ? 1 : 0)).map(p => Object.assign({ a: 1 }, p)); }
-    const now = performance.now() / 1000, dt = Math.min(.1, now - FL.t), key = t.r.id + '|' + side + '|' + t.dir; FL.t = now;
+    const now = performance.now() / 1000, dt = Math.min(.1, now - FL.t), key = t.r.id + eraNow() + '|' + side + '|' + t.dir; FL.t = now;
     if (FL.key !== key) { FL.key = key; FL.m.clear(); FL.chk = 0; FL.block = false; }
     if (now - FL.chk > .4) {
       FL.chk = now; FL.block = viewBlocked(t, sc, side, XD, FL.block);
@@ -1777,7 +1820,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
 
   const CW = { key: '', txt: '', t: 0, miss: 0 };
   function calmWords(t, win, rate = 1) {
-    const now = performance.now() / 1000, key = t.r.id + '|' + win + '|' + t.dir, head = w => w.split(' ・ 標高')[0], land = w => head(w).replace(/、[^、]*(が見える|級の山|向こうに山)$/, ''), cur = words(t, win); if (!cur) return cur;
+    const now = performance.now() / 1000, key = t.r.id + eraNow() + '|' + win + '|' + t.dir, head = w => w.split(' ・ 標高')[0], land = w => head(w).replace(/、[^、]*(が見える|級の山|向こうに山)$/, ''), cur = words(t, win); if (!cur) return cur;
     const dir = t.dir ? -1 : 1, cnt = new Map(); for (let q = 0; q < 6; q++) { const d = t.d + dir * .16 * q; if (d < 0 || d > t.r.len) break; const w = head(words({ r: t.r, d, dir: t.dir }, win)), l = land(w), c = cnt.get(l) || { v: 0, w }; c.v += 1 - q * .08; if (w.length > c.w.length) c.w = w; cnt.set(l, c); }    
     let best = head(cur), bv = 0; for (const c of cnt.values()) if (c.v > bv) { bv = c.v; best = c.w; }
     { const c = best.split('、'), pk = c.findIndex(x => /が見える$/.test(x)); if (c.length > 3) best = [c[0], ...c.slice(1).filter((x, q) => q + 1 === pk || /海|湖/.test(x)).concat(c.slice(1).filter((x, q) => q + 1 !== pk && !/海|湖/.test(x))).slice(0, 2)].join('、'); }    
@@ -1794,7 +1837,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     const at = k => sc.land[i * 14 + side * 7 + k];
     let near = at(1), s = WORDS[near === 'r' || near === 'o' ? at(2) : near] || '野はら';
     if (fl !== 'b') {    
-      const XD = P.extra ? P.extra(t.r.id) : null;
+      const XD = xtra(t.r.id);
       if (XD && XD.n >= sc.n - 2) {
         const km = i * sc.step, wnd = near === 'b' || near === 'r' || near === 'o';
         const ap = XD.airports.find(a => a.side === side && a.dist <= 1.5 && Math.abs(a.km - km) <= 1.5), lk = XD.lakes.find(l => l.side === side && km >= l.from && km <= l.to);
@@ -1812,7 +1855,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     for (let k = 0; k < 7; k++) if (at(k) === 'S') sea = true;
     for (let j = 4; j < 8; j++) peak = Math.max(peak, sc.elev[i * 17 + 1 + side * 8 + j]);
      
-    const forest = forestAt(sc, i, side), cut = cutAt(sc, i), XT = P.extra ? P.extra(t.r.id) : null, town = near === 'b' && at(0) === 'b' && townAt(sc, i, side, XT) > .55;
+    const forest = forestAt(sc, i, side), cut = cutAt(sc, i), XT = xtra(t.r.id), town = near === 'b' && at(0) === 'b' && townAt(sc, i, side, XT) > .55;
     let hill = 0; for (let j = 3; j < 8; j++) hill = Math.max(hill, (sc.elev[i * 17 + 1 + side * 8 + j] - sc.rail[i] - 3) / (sc.E[j] * 1000));    
     const place = /のそば$|の近く$/.test(s);    
     if (fl !== 'b' && cut > 3.2) s = '切り通しの中';
@@ -1822,7 +1865,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
       let mid = false; if (near !== 'b' && near !== 'r' && !place) for (let k = 2; k < 5; k++) if (at(k) === 'b') mid = true;
       if (mid && fl !== 'b') s += 'の先にまち';
       if (sea && near !== 'S') s += '、向こうに海';
-      const rw = P.mapRoadWord && t.r.kind !== 'subway' ? P.mapRoadWord(P.map(t.r.id), i, side) : ''; if (rw) s += '、' + rw;
+      const rw = P.mapRoadWord && t.r.kind !== 'subway' && eraNow() !== '76' ? P.mapRoadWord(P.map(t.r.id), i, side) : ''; if (rw) s += '、' + rw;
       const HZ = getHorizon(t.r.id), hh = HZ && HZ.n > 1 && P.mapPeaks ? hzHere(HZ, t.d) : null, pk = hh ? peaksAt(t, sc, side, hh, HZ, windowAz(HZ, hh, t, win, heading), .56, sc.rail[i] + 3) : [];
       if (pk.length && !town) s += `、${pk.slice(0, 2).map(p => p.n).join('と')}が見える`;
       else if (peak - sc.rail[i] > 900 && !town) s += `、遠くに ${Math.round(peak / 100) * 100}m 級の山`;
@@ -1833,7 +1876,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
   }
    
   function bestWindow(t) {
-    const sc = get(t.r); if (!sc) return null;
+    const sc = base(t.r); if (!sc) return null;
     let a = 0, b = 0;
     for (let i = 0; i < sc.n; i += 5) for (let k = 2; k < 7; k++) { if ('Sl'.includes(sc.land[i * 14 + k])) a++; if ('Sl'.includes(sc.land[i * 14 + 7 + k])) b++; }
     const routeSide = b > a ? 1 : 0;
@@ -1888,7 +1931,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
    
   const sums = {};
   function summary(route) {
-    const sc = get(route); if (!sc) return null;
+    const sc = base(route); if (!sc) return null;
     if (sums[route.id]) return sums[route.id];
     let zmax = -1, topI = 0, tn = 0, tk = 0, bn = 0, sea = 0, prev = '';
     const land = {}; let cells = 0;
@@ -1904,7 +1947,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
   }
    
   function around(route, km) {
-    const sc = get(route); if (!sc) return null;
+    const sc = base(route); if (!sc) return null;
     const i0 = clamp(Math.round(km / sc.step), 0, sc.n - 1), h = Math.round(1 / sc.step), land = {}; let cells = 0, sea = false;
     for (let i = Math.max(0, i0 - h); i <= Math.min(sc.n - 1, i0 + h); i++)
       for (let sd = 0; sd < 2; sd++) for (let k = 0; k < 4; k++) { const ch = sc.land[i * 14 + sd * 7 + k]; if (ch === 'S') sea = true; else { land[ch] = (land[ch] || 0) + 1; cells++; } }
@@ -1913,5 +1956,48 @@ const TILE_MIN = { paddy: 30, wood: 22 };
   }
    
   function ribbonColors(m) { const se = season(m), land = {}; for (const k of 'pfwgbrlsSGo') land[k] = ribbonColor(k, se, 0); return { tunnel: RIB_TUNNEL, land }; }
-  window.RailScenery = { draw, words, calmWords, bestWindow, ribbon, ribbonColors, profile, summary, around, ready: r => !!get(r) };
+  
+
+  const AH = {};
+  function ahead(t, at) {
+    const id = t.r.id + '/' + t.dir; if (AH[id]) return AH[id];
+    const sc = base(t.r), D = window.RAIL_GUIDE, h = getHorizon(t.r.id), XD = P.extra ? P.extra(t.r.id) : null; if (!sc || h === null || (P.extra && XD === null)) return null;
+    const out = [], n = sc.n, st = sc.step, dir = t.dir ? -1 : 1, winOf = side => (side === 1) !== (t.dir === 1) ? 1 : 0, order = f => { for (let q = 0; q < n; q++) f(dir > 0 ? q : n - 1 - q); };
+    const near = (T, i, slack) => { const g = at(i * st); let b = null, m = 1; for (const r of T || []) { const d = Math.hypot((r[2] - g[0]) * 111.32 * Math.cos(g[1] * Math.PI / 180), (r[3] - g[1]) * 111.32) / (r[4] + slack); if (d < m) { m = d; b = r; } } return b; };
+     
+    const runs = (ok, gap, f) => { let a = -1, z = -1, miss = 0; order(i => { if (ok(i)) { if (a < 0) a = i; z = i; miss = 0; } else if (a >= 0 && ++miss > gap) { f(a, z, (Math.abs(z - a) + 1) * st); a = -1; miss = 0; } }); if (a >= 0) f(a, z, (Math.abs(z - a) + 1) * st); };
+    const kmS = v => v < 1 ? `約${Math.round(v * 10) * 100}m` : `約${v < 10 ? v.toFixed(1) : Math.round(v)}km`;
+    if (D) {
+      runs(i => sc.flag[i] === 't', 0, (a, z, km) => { const m = near(D.tunnels, Math.round((a + z) / 2), 0); if (km >= .4 || m) out.push({ d: a * st, kind: 'トンネル', name: m ? m[0] : 'トンネル', sub: m ? m[1] : `長さ${kmS(km)}`, win: -1 }); });
+      runs(i => sc.flag[i] === 'b', 3, (a, z) => { const m = near(D.rivers, Math.round((a + z) / 2), .2); if (m) out.push({ d: a * st, kind: '川', name: m[0], sub: m[1], win: -1 }); });
+      const seen = {}; order(i => { if (i % 2) return; const m = near(D.places, i, 0); if (m && !seen[m[0]]) { seen[m[0]] = 1; let w = -1; if (m[5]) { const g = at(i * st), q = at(clamp(i + dir * 3, 0, n - 1) * st), hd = Math.atan2((q[0] - g[0]) * Math.cos(g[1] * Math.PI / 180), q[1] - g[1]), a = Math.atan2((m[2] - g[0]) * Math.cos(g[1] * Math.PI / 180), m[3] - g[1]); w = Math.sin(a - hd) > 0 ? 1 : 0; } out.push({ d: i * st, kind: '名所', name: m[0], sub: m[1], win: w }); } });
+    }
+    for (const side of [0, 1]) {
+      runs(i => { if (openness(sc, i * st, side, XD) < .3) return false; for (let k = 0; k < 5; k++) if (sc.land[i * 14 + side * 7 + k] === 'S') return true; return false; }, 6, (a, z, km) => { if (km < .8) return; const g = at((a + z) / 2 * st), m = P.guideSea && P.guideSea(g[0], g[1]); out.push({ d: a * st, kind: '海', name: m ? m[0] : '海', sub: `${kmS(km)}のあいだ、海ぞい`, win: winOf(side) }); });
+      if (XD) for (const l of XD.lakes) if (l.side === side && l.name) out.push({ d: dir > 0 ? l.from : l.to, kind: '湖', name: l.name, sub: D && D.lakes[l.name] || '', win: winOf(side) });
+      if (h && P.mapPeaks) {    
+        const got = {}; for (let q = 0; q < n; q += Math.max(1, Math.round(1 / st))) {
+          const i = dir > 0 ? q : n - 1 - q; if (openness(sc, i * st, side, XD) < .3) continue;
+          const H0 = hzHere(h, i * st), w = winOf(side), wa = windowAz(h, H0, t, w), eye = sc.rail[i] + 3, tt = { r: t.r, d: i * st, dir: t.dir };
+          for (const p of peaksAt(tt, sc, side, H0, h, wa, .4, eye)) if (!got[p.n] && p.tn > .025 && D && D.peaks[p.n]) { got[p.n] = 1; out.push({ d: i * st, kind: '山', name: p.n, sub: D.peaks[p.n], win: w }); }
+          const fw = (w === 0 ? 1 : -1) * (t.dir ? -1 : 1);
+          if (P.guideTowers) for (const T of P.guideTowers({ x0: H0.x, y0: H0.y, cos: h.cos, eye, wa, half: .5, near: nearTan(sc, side, eye, i, fw) })) if (!got[T.n]) { got[T.n] = 1; out.push({ d: i * st, kind: '名所', name: T.n, sub: `高さ${T.hgt}m`, win: w }); }
+        }
+      }
+    }
+    const pr = d => dir > 0 ? d : -d; out.sort((a, b) => pr(a.d) - pr(b.d));
+     
+    const kept = []; for (const e of out) if (!kept.some(q => q.name === e.name && (Math.abs(q.d - e.d) < 3 || e.kind === '山' && q.win === e.win))) kept.push(e);
+    return AH[id] = kept;
+  }
+   
+  const SD = {};
+  function compare(t) {
+    const id = t.r.id + '/' + t.dir; if (SD[id]) return SD[id]; const sc = base(t.r); if (!sc) return null;
+    const one = side => { const land = {}; let c = 0, sea = 0; for (let i = 0; i < sc.n; i++) { if (sc.flag[i] === 't') continue; let s = false; for (let k = 0; k < 5; k++) { const l = sc.land[i * 14 + side * 7 + k]; if (l === 'S') s = true; else if (k < 3) { land[l] = (land[l] || 0) + 1; c++; } } if (s && openness(sc, i * sc.step, side, null) >= .3) sea++; } for (const k in land) land[k] /= c || 1; return { sea: sea * sc.step, land }; };
+    const a = one(0), b = one(1); return SD[id] = t.dir ? [b, a] : [a, b];
+  }
+   
+  function people(t, win) { const sc = base(t.r), S = sc && sotoOf(t.r.id, sc); return S ? S.pop(clamp(Math.round(t.d / sc.step), 0, sc.n - 1), (win === 0) !== (t.dir === 1) ? 0 : 1) : null; }
+  window.RailScenery = { withView, ahead, compare, people, draw, words, calmWords, bestWindow, ribbon, ribbonColors, profile, summary, around, ready: r => !!base(r) };
 })();

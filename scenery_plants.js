@@ -295,7 +295,8 @@
   const AUT = [[176, 52, 36], [204, 78, 36], [226, 130, 40], [236, 186, 58], [214, 160, 48], [188, 96, 36]];
   function paintBroad(g, w, h, C, R, vi, sea) {
     const cx = w / 2, ld = C.ld, bare = sea === 'W', maxD = bare ? 5 : sea === 'L' ? 4 : sea === 'S' ? 3 : 2, T = grow(R, h, cx, maxD), fork = T.tt;
-    const bark = C.col([70, 56, 46], -.2), barkL = C.col([112, 92, 76], 1, 0, .6), Rc = h * (.17 + .04 * R());
+    const thinA = bare ? clamp(h / 190, .26, 1) : 1, twig = bare ? C.col(mix([128, 116, 116], [70, 56, 46], thinA), -.1, 0, .3 + .7 * thinA) : null;    
+    const bark = C.col(bare ? mix([98, 84, 78], [70, 56, 46], thinA) : [70, 56, 46], -.2), barkL = C.col([112, 92, 76], 1, 0, .6), Rc = h * (.17 + .04 * R());
     let top = h, mx = 0; for (const t of T.terms) { top = Math.min(top, t.y - Rc * .8); mx = Math.max(mx, Math.abs(t.x - cx) + Rc * .9); }
     let k = clamp((fork[1] - h * .02) / Math.max(1, fork[1] - top), .7, 1.3), dx0 = 1; for (const t of T.terms) dx0 = Math.max(dx0, Math.abs(t.x - cx)); const kx = clamp((w / 2 - 2 - Rc * k) / dx0, .4, k);
     const tf = p => [cx + (p[0] - cx) * kx, fork[1] + (p[1] - fork[1]) * k];
@@ -304,7 +305,7 @@
     g.fillStyle = bark; const tl = T.limbs[0]; ribbon(g, tl.pts, h * .062, h * .042); g.fillStyle = barkL; ribbon(g, tl.pts, h * .02, h * .014, C.ld * .75);
     barkAlong(g, t => { const f = t * (tl.pts.length - 1), i = Math.min(tl.pts.length - 2, f | 0), u = f - i; return [tl.pts[i][0] + (tl.pts[i + 1][0] - tl.pts[i][0]) * u, tl.pts[i][1] + (tl.pts[i + 1][1] - tl.pts[i][1]) * u]; }, h * .06, h * .042, h, 26, C.col([40, 32, 28], -.4, 0, .75), vi);
     g.fillStyle = bark; for (const L of T.limbs) { if (L.d !== 1) continue; ribbon(g, L.pts.map(tf), L.w0, L.w1); }
-    for (let d = 2; d <= maxD; d++) strokeDepth(d, Math.max(.9, h * (.026 - .0045 * d) * (bare ? 1 : 1)), bark);
+    for (let d = 2; d <= maxD; d++) strokeDepth(d, Math.max(bare ? .55 : .9, h * (.026 - .0045 * d)), twig && d > 2 ? twig : bark);
     const winterSnow = C.se.snow;
     if (winterSnow) { g.strokeStyle = C.col([246, 248, 252], .8, 1, .9); g.lineWidth = Math.max(.7, h * .004); g.beginPath(); for (const L of T.limbs) { if (L.d < 1 || L.d > 3) continue; const p = L.pts.map(tf); g.moveTo(p[0][0], p[0][1] - h * .004); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1] - h * .004); } g.stroke(); }
      
@@ -318,7 +319,7 @@
     }
     if (bare || sea === 'L') {  
       const fine = []; for (const t of T.terms) { const q = tf([t.x, t.y]); for (let i = 0; i < 4; i++) { const a = (R() - .5) * 2.4, l = h * (.03 + .04 * R()); fine.push(q[0], q[1], q[0] + Math.sin(a) * l, q[1] - Math.cos(a) * l * .9); } }
-      g.strokeStyle = bark; g.lineWidth = Math.max(.6, h * .0024); g.beginPath(); for (let i = 0; i < fine.length; i += 4) { g.moveTo(fine[i], fine[i + 1]); g.lineTo(fine[i + 2], fine[i + 3]); } g.stroke(); if (bare) return;
+      g.strokeStyle = twig || bark; g.lineWidth = Math.max(bare ? .4 : .6, h * .0024); g.beginPath(); for (let i = 0; i < fine.length; i += 4) { g.moveTo(fine[i], fine[i + 1]); g.lineTo(fine[i + 2], fine[i + 3]); } g.stroke(); if (bare) return;
     }
     const ordered = low.map(q => ({ q, d: 1, low: true })).concat(T.terms.map(t => Object.assign({ q: tf([t.x, t.y]) }, t))).sort((a, b) => a.q[1] - b.q[1]), RcS = Rc * (k + kx) / 2;
     const base = sea === 'S' ? [[74, 120, 54], [118, 168, 74], [178, 210, 104], [220, 236, 146]] : [[26, 66, 42], [52, 106, 58], [112, 164, 76], [172, 202, 100]];

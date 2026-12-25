@@ -779,7 +779,7 @@
   }
   function fenceRow(R, C, yOf, mapX, range, pxm, segKind, dk) {
     const { c, W } = R, se = R.se, Lm = 2.5, Hm = 1.5;
-    const fence = segKind < .62, guard = segKind > .4;
+    const fence = segKind < .62, guard = segKind > .4 && !R.noRoad;    
     if (fence) {
       const dm = 7.4, yb = yOf(dm), hpx = Hm * pxm(dm) * K, asp = Lm / (Hm * K), [lo, hi] = range(dm, 300);
       for (let i = Math.floor(lo / Lm); i <= Math.ceil(hi / Lm); i++) {

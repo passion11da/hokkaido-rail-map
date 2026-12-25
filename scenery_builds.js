@@ -452,7 +452,7 @@
     const bin = Math.min(5, (th.r3 * 6) | 0), sub = hash(key, 7) < .5 ? 0 : 1;
     const design = form === 0 ? (hash(key, 8) * 4 | 0) : form === 1 ? 4 + (hash(key, 8) < .5 ? 0 : 1) : 6 + (hash(key, 8) < .5 ? 0 : 1);
     const porch = wm >= 10 && hash(key, 4) < .6, entLeft = hash(key, 5) < .5;
-    const lightOn = env.night > .3 && th.r2 < .7, ni = lightOn ? Math.round(Math.min(1, env.night * 1.3) * 4) / 4 : 0;
+    const lightOn = env.night > .3 && th.r2 < .86, ni = lightOn ? Math.round(Math.min(1, env.night * 1.3) * 4) / 4 : 0;
     const kmq = airStep(th.dk), sc = Math.sqrt((wm / wC) * (hm / hC));
      
     const flip = !entLeft, roofLeft = form === 1 && !entLeft;
@@ -644,7 +644,7 @@
       const v = hash(key, 41) * 8 | 0, T = FV[v], wm = Math.round(T[0] + (T[1] - T[0]) * q3(th.r1)), hm = Math.round(T[2] + (T[3] - T[2]) * q3(th.r2)), chim = v === 0 || v === 5 ? 30 + Math.round(10 * th.r3) : 0;
       return { kind: 'F', v, wm, hm, chim, pal, top: Math.max(chim, hm + (v === 2 ? 7 : 3)) - hm + 2, mx: 4 };
     }
-    const v = hash(key, 51) * 8 | 0, T = PV[v], wm = Math.round(T[0] + (T[1] - T[0]) * q3(th.r1)), nf = T[2], fl = v === 4 || v === 5 ? 1 : 3.6;
+    const v = th.pv != null ? th.pv : hash(key, 51) * 8 | 0, T = PV[v], wm = Math.round(T[0] + (T[1] - T[0]) * q3(th.r1)), nf = T[2], fl = v === 4 || v === 5 ? 1 : 3.6;
     const hm = v === 4 ? 13 : v === 5 ? 8.5 : nf * 3.7 + 1.2;
     return { kind: 'P', v, wm, n: nf, hm, pal, top: 7, mx: 6 };
   }

@@ -278,6 +278,20 @@ button.sw:hover, :root[data-kata] button.sw[aria-pressed]:hover { border-color: 
 #follow.big #bar { width: calc(100% - 96px); }
 #follow.big .ends { width: calc(100% - 96px); }
 
+#follow .pane { max-height: min(212px, 27vh); overflow-y: auto; margin-top: 8px; padding: 10px 12px; background: var(--wash); border-radius: 10px; font-size: 12.5px; line-height: 1.6; }
+#follow .pane[hidden] { display: none; }
+#follow .pane p { margin: 0 0 6px; } #follow .pane p:empty { display: none; } #follow .pane .src { margin: 6px 0 0; font-size: 11.5px; color: var(--ink-soft); }
+#follow .pane .row { margin-top: 0; } #follow .pane .row button { padding: 5px 0; background: none; font-size: 12.5px; }
+#follow .pane .seg { margin-bottom: 8px; } #follow .pane .seg button { flex: 1; padding: 8px 4px; font-size: 12.5px; white-space: nowrap; min-height: 36px; }
+#follow .pane .cmp { display: flex; flex-wrap: wrap; gap: 0 16px; } #follow .pane .cmp b { font-weight: 700; }
+#follow .pane ol { list-style: none; margin: 0; padding: 0; } #follow .pane li + li { border-top: 1px solid var(--line); }
+#follow .pane li button { display: grid; grid-template-columns: 5.2em minmax(0, 1fr) auto; gap: 8px; align-items: baseline; width: 100%; padding: 8px 2px; background: none; border: 0; border-radius: 0; text-align: left; color: var(--ink); font-size: 12.5px; line-height: 1.45; }
+#follow .pane li button:hover b { text-decoration: underline; } #follow .pane li .m { font-variant-numeric: tabular-nums; } #follow .pane li small { display: block; font-size: 11.5px; color: var(--ink-soft); font-weight: 400; } #follow .pane li .w { color: var(--ink-soft); white-space: nowrap; }
+#follow.pane #rib, #follow.pane #bar, #follow.pane .ends, #follow.pane .sum, #follow.pane .row.sub button:not(#aheadBtn):not(#dataBtn) { display: none; }
+#follow.big { grid-template-rows: auto auto 1fr auto; } #follow.big .f-view { grid-row: 1 / 5; } #follow.big .pane { grid-column: 1; grid-row: 2; } #follow.big .row.main { grid-row: 3; } #follow.big .row.sub { grid-row: 4; } #follow.big .pane .row, #follow.big .pane .seg { grid-area: auto; }
+@media (min-width: 641px) and (max-height: 860px) { #follow.pane:not(.big) .kind, #follow.pane:not(.big) .dir, #follow.pane:not(.big) .next { display: none; } #follow.pane:not(.big) #win { height: max(120px, calc(100vh - 640px)); } #follow:not(.big) .pane { max-height: 190px; } }
+@media (max-width: 640px) { #follow .pane { max-height: 21vh; } #follow.pane .dir, #follow.pane .next, #follow.pane .kind { display: none; } #follow .pane li button { min-height: 44px; } }
+
 #zoomBar { right: var(--gutter-r); bottom: calc(var(--notice-h, 40px) + 14px); display: flex; flex-direction: column; background: var(--panel); border-radius: var(--r-card); box-shadow: var(--shadow-card); overflow: hidden; transition: opacity .5s; }
 #zoomBar button { width: 44px; height: 40px; padding: 0; border-radius: 0 !important; background: transparent; font-size: 20px; line-height: 1; }
 #zoomBar button:hover { background: var(--wash); border-color: transparent; }
@@ -390,7 +404,15 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
       <div class="scene" id="fScene"></div>
     </div>
     <div class="row main"><button id="sideBtn">反対の窓を見る</button><button id="bigBtn">車窓を大きく</button><button id="soundBtn" class="sw" hidden aria-pressed="false">音</button></div>
-    <div class="row sub"><button id="ekiBtn" hidden></button><button id="guideBtn" class="sw" aria-pressed="true">山や名所の名前</button><button id="frameBtn" class="sw" aria-pressed="true">窓枠</button></div>
+    <div class="pane" id="aheadPane" hidden></div>
+    <div class="pane" id="dataPane" hidden>
+      <div class="seg" role="group" aria-label="いつの窓か"><button data-era="76" aria-pressed="false">1976年の土地</button><button data-era="now" aria-pressed="true">いま</button><button data-era="50" aria-pressed="false">2050年の人口</button></div>
+      <p id="dataNote"></p>
+      <p id="dataPop"></p>
+      <div class="row"><button id="labelBtn" class="sw" aria-pressed="true">土地の名を窓に書く</button></div>
+      <p class="src">出典:国土数値情報(土地利用細分メッシュ 1976・2021年度、500mメッシュ別将来推計人口)。木や家の形は想像です。</p>
+    </div>
+    <div class="row sub"><button id="ekiBtn" hidden></button><button id="aheadBtn" class="sw" hidden aria-pressed="false">この先の見どころ</button><button id="dataBtn" class="sw" hidden aria-pressed="false">データで見る</button><button id="guideBtn" class="sw" aria-pressed="true">山や名所の名前</button><button id="frameBtn" class="sw" aria-pressed="true">窓枠</button></div>
     <button id="unfollowBtn" title="この列車を降りる(乗ったまま地図を見るには、地図を動かすか Esc)">降りる</button>
   </div>
 
@@ -422,9 +444,14 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
         <li>車窓の道と森の木の種類:「国土数値情報(道路データ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N13-2024.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N13-2024.html</a>2024年度版、「国土数値情報(国有林野データ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A45.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A45.html</a>2019年度版 を加工して作成</li>
         <li>車窓の街並み・湖・空港:「国土数値情報(都市地域土地利用細分メッシュデータ)2021年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-u-2021.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-u-2021.html</a>、「国土数値情報(人口集中地区データ)2020年」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A16-2020.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A16-2020.html</a>、「国土数値情報(湖沼データ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html</a>、「国土数値情報(空港データ)2021年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-C28-2021.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-C28-2021.html</a> を加工して作成</li>
         <li>車窓の案内の名前と一言、トンネルの名前と長さ:ウィキペディア日本語版の路線・駅・施設の記事を読んで、短く書き直したもの。塔や煙突の位置の確かめ:© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>。トンネルの位置は、並びの順と長さ、国の標高データからの推定です</li>
+        <li>車窓の「1976年の土地」:「国土数値情報(土地利用細分メッシュデータ)1976年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-2021.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-2021.html</a> を加工して作成</li>
+        <li>車窓の人口と、2050年の推計:「国土数値情報(500mメッシュ別将来推計人口データ(R6国政局推計))」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-mesh500r6.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-mesh500r6.html</a> を加工して作成</li>
+        <li>車窓の学校・役場・病院:「国土数値情報(学校データ)2023年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P29-2023.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P29-2023.html</a>、「国土数値情報(市町村役場等及び公的集会施設データ)2022年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P05-2022.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P05-2022.html</a>、「国土数値情報(医療機関データ)2020年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P04-2020.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P04-2020.html</a> を加工して作成</li>
+        <li>次の駅の乗降客数:「国土数値情報(駅別乗降客数データ)2025年版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-S12-2024.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-S12-2024.html</a> の2024年度の値を加工して作成</li>
         <li>陸の形と、駅のある市町村:「国土数値情報(行政区域データ)2025年版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html</a> を加工して作成</li>
       </ul>
       <p>車窓は写真ではありません。線路に沿って100mごとに、左右の土地の使われ方(森・田・畑・まち・水。50m〜5km先)と山の高さ(32km先まで)を拾い、列車の窓の高さから真横を見た遠近法で描いた絵です。窓に何が見えるかは、近くの森や家と遠くの山の、見上げる角度を比べて決めています(線路ぎわが深い森なら山は隠れ、家が建てこんでいれば軒のあいだからだけ見えます)。6.5kmより遠くの山は、線路の2kmごとの点から方角2度ごとに見渡した稜線です(地球の丸みも入れています)。家の軒数は、まわりの建物用地の割合と人口集中地区から決めた目安です。踏切・並んで走る道・上をまたぐ道は、国の道路データの位置と幅で描いています(踏切の設備と、走る車・待つ車は想像です。踏切かどうかは、高架でない道が線路と交わることからの推定です)。国有林の中では、区画ごとの樹種と林齢で木を描き、ほかの森は、まわり4kmの国有林に多い木で描いています。山の名前は、位置と標高から計算して、窓から見えるはずのものだけに付けています(天気や木の葉で隠れることは考えていません)。名前は、見えているあいだ出ています(手前の山にかくれるかどうかは計算していますが、手前の建物や木にかくれることは考えていません)。大きな建物と橋(さっぽろテレビ塔・JRタワー・エスコンフィールド・白鳥大橋)は、位置と高さを公開の資料で確かめて、本当に見える向きと大きさで描いています(形は簡単にしています)。左下の川・湖・海・名所の名前と一言は、手で書いた表です。車窓の案内は、ボタンで消せます。すれ違う列車は、同じ時刻に走っているはずの列車の位置の計算から出しています(複線の区間の、右の窓だけ。編成の長さと色は想像です)。山の形と方角、海の見える側、森や畑の続く長さは実際の土地に対応しますが、木や家の1つ1つは想像で置いています。トンネルと橋は標高と川から推定したものです。遠くの高い山は、高さを強めて描いています(300mまでの丘はそのまま、1,000m以上は1.5倍)。空の明るさと色、太陽と月の位置、月の満ち欠け、ものの影の向きと長さは、その日時とその場所から計算しています(地図の昼と夜は時計で切り替えているので、夏の朝や冬の夕方は、車窓と地図で明るさが違うことがあります)。空もよう(晴れやうす曇り)と雲とその影、降る雪や舞う落ち葉、波、畑の作物、雪の積もり方、線路わきの草花や柵、シカやキツネや鳥などの生きものは想像で置いたもので、その日の天気や、その場所に実際にあるものではありません(雪は冬の時間帯のおよそ半分に降らせています。生きものは、その土地と季節と時刻に見られる種類を、まれに置いています)。窓枠も、実在の車両の写しではない想像の絵で、「窓枠を外す」で消せます。ありし日の列車の車窓も、いまの土地利用で描いています。</p>
+      <p>「データで見る」の「1976年の土地」は、1976年度の土地利用で同じ窓を描き直したものです。山の高さはいまのデータを使い、道・踏切・学校・空港は当時のデータがないので描いていません。「2050年の人口」は、国の推計で人口が減る割合だけ、家の数を減らした絵です。どの家がなくなるかは想像で、土地の使われ方はいまのままにしています。学校・役場・病院は、線路から400mまでにあるものを、国のデータの位置に描いています(建物の形と階数は想像です。学校は2023年、役場は2022年、病院は2020年の時点なので、いまはないものがあるかもしれません)。</p>
       <p id="aboutScale"></p>
       <p>加工の中身:北海道の部分を取り出し、線を間引き、駅を線路に結びつけています。国が作成したものではありません。位置には誤差があります。</p>
       <h3>展示や授業で使うとき</h3>
@@ -453,8 +480,11 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
 <script src="scenery_rail.js"></script>
 <script src="scenery_air.js"></script>
 <script src="scenery_frame.js"></script>
+<script src="data/soto_eki.js"></script>
+<script src="scenery_soto.js"></script>
 <script src="scenery.js"></script>
 <script src="app.js"></script>
+<script src="mado.js"></script>
 <script src="tour.js"></script>
 <script src="search.js"></script>
 <script src="board.js"></script>

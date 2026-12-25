@@ -171,6 +171,11 @@
   P.groveTick = forget => { tickNow++; if (forget) { pool.clear(); held.clear(); } if (tickNow % 600 === 0) for (const [k, v] of held) if (tickNow - v.t > 120) held.delete(k); };
   P.grove = (c, th, env) => {
     const h = clamp(th.h || 12, 6, 20), s = env.f / (th.dk * 1000), hpx = h * 1.08 * s, type = typeOf(th, h);
+    if (hpx < 24 && P.smallTree) {    
+      const kd = i => type === 0 ? 0 : type === 3 ? 1 : type === 2 ? (hash(th.key, 50 + i) < .5 ? 0 : 2) : 2;
+      for (const i of [1, 3, 0, 2, 4]) P.smallTree(c, { dk: th.dk, x: th.x + (i - 2 + (hash(th.key, 60 + i) - .5) * .7) * 4 * s, y: th.y + 1, key: th.key * 7 + i, r1: hash(th.key, 70 + i) }, env, hpx * (.72 + .3 * hash(th.key, 80 + i)), kd(i));
+      return true;
+    }
     if (hpx < 24 || !P.bake || !P.bakeExact || !P.treePaint) { flat(c, th, env, type, h); return true; }
     let b = 0; for (let i = 1; i < HQS.length; i++) if (Math.abs(Math.log(HQS[i] / h)) < Math.abs(Math.log(HQS[b] / h))) b = i;
     const hq = HQS[b], vs = (hash(th.key, 4) * 3) | 0, fl = hash(th.key, 8) < .5, sea = SEA(env.se), thin = !!th.thin;

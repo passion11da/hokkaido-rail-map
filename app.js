@@ -505,12 +505,12 @@
     h += `<b style="left:${(t.dir ? 1 - t.d / r.len : t.d / r.len) * 100}%"></b>`;
     bar.innerHTML = h;
     if (window.RailScenery) {
-      setCalm($('fScene'), `進む向きの${win ? '右' : '左'}の窓 ・ ${RailScenery.calmWords(t, win, speed)}`);
+      setCalm($('fScene'), `進む向きの${win ? '右' : '左'}の窓 ・ ${RailScenery.withView(() => RailScenery.calmWords(t, win, speed))}`);
       const rc = $('rib'), rw = rc.clientWidth, rh = rc.clientHeight;
       if (rw && rh) {
         if (rc.width !== Math.round(rw * dpr) || rc.height !== Math.round(rh * dpr)) { rc.width = Math.round(rw * dpr); rc.height = Math.round(rh * dpr); }
         const g = rc.getContext('2d'), cs = getComputedStyle(f); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const S = RailScenery.profile(g, rw, rh, t, { win, month: new Date(simNow + 9 * 3600e3).getUTCMonth() + 1, ink: cssRgb(cs.color), paper: cssRgb(cs.backgroundColor), at: t.dir ? 1 - t.d / r.len : t.d / r.len, font: cs.fontFamily });
+        const S = RailScenery.withView(() => RailScenery.profile(g, rw, rh, t, { win, month: new Date(simNow + 9 * 3600e3).getUTCMonth() + 1, ink: cssRgb(cs.color), paper: cssRgb(cs.backgroundColor), at: t.dir ? 1 - t.d / r.len : t.d / r.len, font: cs.fontFamily }));
         $('fSum').textContent = S ? sumText(S, r) : '';
       }
     }
@@ -581,10 +581,10 @@
         let heading = Math.atan2(B.x - A.x, B.y - A.y) * 180 / Math.PI; if (f.dir) heading += 180;
         const near = f.stopped ? tl[f.k] : (tl[f.k + 1] && Math.abs(tl[f.k + 1].d - (f.dir ? r.len - f.d : f.d)) < .12 ? tl[f.k + 1] : Math.abs(tl[f.k].d - (f.dir ? r.len - f.d : f.d)) < .12 ? tl[f.k] : null);
         const passing = win === 1 && speed <= 5 && !f.stopped ? passingTrains(f, heading) : null, tScene = performance.now();
-        RailScenery.draw(wctx, w, h, f, {
+        RailScenery.withView(() => RailScenery.draw(wctx, w, h, f, {
           names: speed <= 5, passing, lite, day: lastSky.day, month: new Date(simNow + 9 * 3600e3).getUTCMonth() + 1, win, now: simNow, heading, lat: f.y, lon: f.x / COS,
           stop: near ? signStop(near, tl, f.dir ? r.len - near.d : near.d, r.ghost && mode !== 'year') : null,
-        });
+        }));
          
         sceneMs += (performance.now() - tScene - sceneMs) * .08;
         if (real - sceneQAt > 1500) {
@@ -854,6 +854,17 @@
       }
       return null;
     },
+     
+    riding() { return tied() ? { t: follow, win, speed, era: mode === 'year' ? year : 0 } : null; },
+     
+    secTo(d) {
+      if (!follow) return null; const r = follow.r, tl = r.runs[follow.dir].tl, x = follow.dir ? r.len - d : d; let k = 0; while (k < tl.length - 2 && x > tl[k + 1].d) k++;
+      const T = tl[k + 1].arr - tl[k].dep, q = (x - tl[k].d) / (tl[k + 1].d - tl[k].d || 1); let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (ease(m, T) < q) a = m; else b = m; }
+      return tl[k].dep + a * T - follow.t;
+    },
+     
+    leap(sec, w) { if (!follow || !(sec > 0)) return false; simNow += sec * 1000; offset = simNow - Date.now(); trains = compute(secOfDay(simNow)); if (w === 0 || w === 1) { win = w; winAuto = false; } lastHud = 0; emit('time'); return true; },
+    lonLat(id, km) { const r = routes.find(x => x.id === id), p = at(r, km, { x: 0, y: 0 }); return [p.x / COS, p.y]; },
     followTrain(id) { const t = trains.find(x => x.id === id); if (t) startFollow(t); return !!t; },
      
     rideFrom(id, depSec) {

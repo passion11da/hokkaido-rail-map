@@ -519,6 +519,8 @@
      
     const eb = $('ekiBtn'), en = t.stopped ? tl[t.k].name : nx && nx.name;
     if (eb) { eb.hidden = !(en && window.railBoard); if (en && eb.dataset.n !== en) { eb.dataset.n = en; eb.dataset.g = r.ghost && !era ? '1' : ''; eb.textContent = `${en}駅を見る`; } }
+     
+    { const k = f.offsetHeight - wcv.offsetHeight; if (k > 0 && Math.abs(k - (f._kata || 0)) > 1) { f._kata = k; f.style.setProperty('--kata', k + 'px'); } }
   }
 
    

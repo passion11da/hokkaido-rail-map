@@ -12,31 +12,31 @@
 #board { left: var(--gutter-l); width: min(330px, calc(100% - 32px)); z-index: 3; }
 #board { display: flex; flex-direction: column; }
 #board .b-card { position: relative; padding: 12px 12px 10px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; background: var(--sheet); }
-#board .b-sign, #board .b-foot { flex: none; }
+:is(#board, .b-in) .b-sign, #board .b-foot { flex: none; }
 #board .b-scroll { overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; padding: 2px 2px 10px; outline: none; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent); mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
-@media (max-height: 520px) { #board .b-sign { padding: 6px 10px 4px; } #board .b-kana { font-size: 20px; } #board .b-name { font-size: 13px; margin: 0 0 3px; } #board .b-band { height: 18px; font-size: 12px; } #board .b-nb { margin-top: 3px; } }
+@media (max-height: 520px) { :is(#board, .b-in) .b-sign { padding: 6px 10px 4px; } :is(#board, .b-in) .b-kana { font-size: 20px; } :is(#board, .b-in) .b-name { font-size: 13px; margin: 0 0 3px; } :is(#board, .b-in) .b-band { height: 18px; font-size: 12px; } :is(#board, .b-in) .b-nb { margin-top: 3px; } }
 #board .b-x { position: absolute; top: 18px; right: 18px; padding: 7px 10px; font-size: 12px; background: rgba(0, 0, 0, .06); color: #3a3732; }
 
-#board .b-sign { background: #fbfaf5; color: #1d1d1b; border-radius: 6px; padding: 12px 12px 9px; text-align: center; border: 1px solid rgba(0, 0, 0, .12); }
-#board .b-kana { font: 700 30px/1.15 var(--body); letter-spacing: .12em; overflow-wrap: anywhere; }
-#board .b-name { font: 700 17px/1.3 var(--body); letter-spacing: .3em; margin: 3px 0 7px; overflow-wrap: anywhere; }
-#board .b-sign.no-kana .b-kana { display: none; }
-#board .b-sign.no-kana .b-name { font-size: 27px; letter-spacing: .06em; }
-#board .b-band { position: relative; display: flex; align-items: center; justify-content: center; height: 26px; background: #3aa651; color: #fff; font: 700 15px/1 var(--body); letter-spacing: .03em;
+:is(#board, .b-in) .b-sign { background: #fbfaf5; color: #1d1d1b; border-radius: 6px; padding: 12px 12px 9px; text-align: center; border: 1px solid rgba(0, 0, 0, .12); }
+:is(#board, .b-in) .b-kana { font: 700 30px/1.15 var(--body); letter-spacing: .12em; overflow-wrap: anywhere; }
+:is(#board, .b-in) .b-name { font: 700 17px/1.3 var(--body); letter-spacing: .3em; margin: 3px 0 7px; overflow-wrap: anywhere; }
+:is(#board, .b-in) .b-sign.no-kana .b-kana { display: none; }
+:is(#board, .b-in) .b-sign.no-kana .b-name { font-size: 27px; letter-spacing: .06em; }
+:is(#board, .b-in) .b-band { position: relative; display: flex; align-items: center; justify-content: center; height: 26px; background: #3aa651; color: #fff; font: 700 15px/1 var(--body); letter-spacing: .03em;
   clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); }
-#board .b-band.no-l { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); }
-#board .b-band.no-r { clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%); }
-#board .b-band.no-l.no-r { clip-path: none; }
-#board .b-band i { position: absolute; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: #fff; }
-#board .b-band i.l { left: 20px; } #board .b-band i.r { right: 20px; }
-#board .b-band.no-l i.l, #board .b-band.no-r i.r { display: none; }
-#board.is-ghost .b-band { background: #5b8fc0; }
-#board .b-nb { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
-#board .b-nb > div { min-width: 0; text-align: center; }
-#board .b-nb .b-next { margin-left: auto; }
-#board .b-nb b { display: block; font: 700 13.5px/1.3 var(--body); }
-#board .b-nb small { display: block; font: 500 10.5px/1.3 var(--body); color: #4a4640; }
-#board .b-nb div:empty { visibility: hidden; }
+:is(#board, .b-in) .b-band.no-l { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); }
+:is(#board, .b-in) .b-band.no-r { clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%); }
+:is(#board, .b-in) .b-band.no-l.no-r { clip-path: none; }
+:is(#board, .b-in) .b-band i { position: absolute; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: #fff; }
+:is(#board, .b-in) .b-band i.l { left: 20px; } :is(#board, .b-in) .b-band i.r { right: 20px; }
+:is(#board, .b-in) .b-band.no-l i.l, :is(#board, .b-in) .b-band.no-r i.r { display: none; }
+:is(#board, .b-in).is-ghost .b-band { background: #5b8fc0; }
+:is(#board, .b-in) .b-nb { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
+:is(#board, .b-in) .b-nb > div { min-width: 0; text-align: center; }
+:is(#board, .b-in) .b-nb .b-next { margin-left: auto; }
+:is(#board, .b-in) .b-nb b { display: block; font: 700 13.5px/1.3 var(--body); }
+:is(#board, .b-in) .b-nb small { display: block; font: 500 10.5px/1.3 var(--body); color: #4a4640; }
+:is(#board, .b-in) .b-nb div:empty { visibility: hidden; }
 #board .b-info { margin: 9px 2px 0; font-size: 12.5px; line-height: 1.65; color: var(--ink); font-variant-numeric: tabular-nums; }
 #board .b-yurai { margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--line); font-size: 12px; }
 #board .b-yurai a { color: var(--ink-soft); }
@@ -62,14 +62,14 @@
 #board .b-foot { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 #board .b-foot button { padding: 8px 11px; font-size: 12.5px; }
 #board .b-foot button.b-ride { background: var(--lamp); color: var(--on-lamp, var(--pressed-ink)); font-weight: 700; flex: 1; }
-@media (max-width: 640px) { #board { width: calc(100% - 32px); } #board .b-foot button { min-height: 42px; } #board .b-x { min-height: 36px; padding: 9px 12px; } #board .b-sign { padding: 9px 10px 7px; } #board .b-name { margin: 1px 0 5px; } }
+@media (max-width: 640px) { #board { width: calc(100% - 32px); } #board .b-foot button { min-height: 42px; } #board .b-x { min-height: 36px; padding: 9px 12px; } :is(#board, .b-in) .b-sign { padding: 9px 10px 7px; } :is(#board, .b-in) .b-name { margin: 1px 0 5px; } }
 .b-pin { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px solid var(--lamp); pointer-events: none; animation: bPin 2.4s ease-in-out infinite; }
 .b-pin.g { border-color: var(--ghost); }
 @keyframes bPin { 50% { transform: scale(1.25); opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .b-pin { animation: none; } }
 
 .lm-open #board, .lm-open .b-pin { display: none; }
-@media (max-width: 640px) { #board .b-kana { font-size: 25px; } #board .b-sign.no-kana .b-name { font-size: 23px; } #board li { padding: 7px 4px; } }
+@media (max-width: 640px) { :is(#board, .b-in) .b-kana { font-size: 25px; } :is(#board, .b-in) .b-sign.no-kana .b-name { font-size: 23px; } #board li { padding: 7px 4px; } }
 `;
   document.head.appendChild(css);
 
@@ -137,7 +137,7 @@
 
   function render() {
     if (!cur) return;
-    const following = !!R.state.follow;
+    const st = R.state, following = !!st.follow && !st.away;    
     if (following !== hiddenByFollow) { hiddenByFollow = following; el.hidden = following; pin.hidden = following; if (!following) place(); }
     if (following) return;
     const maxRows = Number(el.dataset.rows) || 5; let rows = R.timesAt(cur.name, maxRows);
@@ -218,6 +218,17 @@
 
   q('.b-x').onclick = safe(close);
   q('.b-view button').onclick = safe(() => { if (cur) { cur.side = cur.side ? 0 : 1; render(); } });
+   
+  const SIGN = '<div class="b-kana"></div><div class="b-name"></div><div class="b-band"><i class="l"></i><span class="b-roma"></span><i class="r"></i></div><div class="b-nb"><div class="b-prev"></div><div class="b-next"></div></div>';
+  function fillSign(box, name, ghost, given) {
+    const z = c => box.querySelector(c), kana = yomi(name), nb = given || R.neighbors(name, ghost) || { prev: '', next: '' };
+    box.classList.toggle('no-kana', !kana);
+    z('.b-kana').textContent = kana; z('.b-name').textContent = name; z('.b-roma').textContent = kana ? roma(kana, name) : '';
+    const side = (cls, n) => { const d = z(cls); d.textContent = ''; if (!n) return; const k = yomi(n), b = document.createElement('b'), sm = document.createElement('small'); b.textContent = k || n; sm.textContent = k ? roma(k, n) : ''; d.append(b, sm); d.title = n; };
+    side('.b-prev', nb.prev); side('.b-next', nb.next);
+    z('.b-band').classList.toggle('no-l', !nb.prev); z('.b-band').classList.toggle('no-r', !nb.next);
+    return nb;
+  }
   function open(name, opt) {
     opt = opt || {};
     const all = R.stations.filter(s => s.name === name); if (!all.length) return false;
@@ -225,19 +236,12 @@
     if (s.ghost && R.state.mode === 'now') R.setMode('overlay');    
     const was = cur; cur = { name: s.name, lon: s.lon, lat: s.lat, ghost: !!s.ghost, facts: null, side: null };
     el.classList.toggle('is-ghost', cur.ghost); pin.classList.toggle('g', cur.ghost);
-    const kana = yomi(s.name);
-    q('.b-sign').classList.toggle('no-kana', !kana);
-    q('.b-kana').textContent = kana; q('.b-name').textContent = s.name; q('.b-roma').textContent = kana ? roma(kana, s.name) : '';
-    const nb = R.neighbors(s.name, cur.ghost) || { prev: '', next: '' };
-    cur.nb = nb;
-    const side = (cls, n) => { const d = q(cls); d.textContent = ''; if (!n) return; const k = yomi(n), b = document.createElement('b'), sm = document.createElement('small'); b.textContent = k || n; sm.textContent = k ? roma(k, n) : ''; d.append(b, sm); d.title = n; };
-    side('.b-prev', nb.prev); side('.b-next', nb.next);
-    q('.b-band').classList.toggle('no-l', !nb.prev); q('.b-band').classList.toggle('no-r', !nb.next);
+    cur.nb = fillSign(q('.b-sign'), s.name, cur.ghost);
     const foot = q('.b-foot'); foot.textContent = '';
     const btn = (label, act, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.onclick = safe(act); foot.appendChild(b); };
     const D = window.railDiagram, lid = D && D.lineOfStation ? D.lineOfStation(s.name) : null;
     btn('この駅から列車に乗る', () => { const n = R.timesAt(cur.name, 12).find(x => !x.arrive); if (n) ride(n); }, 'b-ride');
-    if (lid) btn('この駅の路線図', () => D.open(lid));
+    if (lid) btn('この駅の路線図', () => D.open(lid, { station: s.name }));
     if (opt.fly !== false || !was) R.flyTo(s.lon, s.lat, 7);
     hiddenByFollow = false; el.hidden = false; pin.hidden = false; q('.b-scroll').scrollTop = 0; place(); render(); requestAnimationFrame(safe(() => { if (cur) place(); }));
     if (!was) requestAnimationFrame(movePin);
@@ -253,12 +257,12 @@
   R.on(safe(what => { if (cur && (what === 'time' || what === 'follow')) render(); }));
   addEventListener('resize', safe(() => { if (cur) { place(); render(); } }));
   if (window.ResizeObserver && $('clock')) new ResizeObserver(safe(() => { if (cur) place(); })).observe($('clock'));
-  addEventListener('keydown', e => { if (e.key === 'Escape' && cur && !R.state.follow) close(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && cur && !(R.state.follow && !R.state.away)) close(); });
 
   function ride(t) {
     if (R.rideFrom) R.rideFrom(t.id, t.sec); else R.followTrain(t.id);
   }
-  window.railBoard = { open: safe(open), close: safe(close), get current() { return cur ? cur.name : null; } };
+  window.railBoard = { sign: safe((name, ghost, nb) => { const d = document.createElement('div'); d.className = 'b-sign'; d.innerHTML = SIGN; fillSign(d, name, !!ghost, nb); return d; }), open: safe(open), close: safe(close), get current() { return cur ? cur.name : null; } };
    
   window.railSign = name => { const k = yomi(name); return { kana: k, roma: k ? roma(k, name) : '' }; };
 

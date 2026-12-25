@@ -118,7 +118,7 @@
     const c = R.c, W = R.W, H = R.H, st = stateOf(c), pn = performance.now();
     let dt = st.t == null ? 0 : (pn - st.t) / 1000; st.t = pn; dt = clamp(dt, 0, .05);
      
-    st.gate += ((R.flag === 't' ? 0 : 1) - st.gate) * Math.min(1, dt * 1.6);
+    st.gate += ((R.flag === 't' ? 0 : 1) - st.gate) * Math.min(1, dt * (R.flag === 't' ? 9 : 1.6));
     const m = R.se ? R.se.m : 1, tj = (R.now != null ? R.now : Date.now()) + JST, forced = typeof mode === 'string' ? mode : null;
      
     let snow = 0, leaves = 0, fluff = 0, bf = 0, dust = 0;

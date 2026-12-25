@@ -105,7 +105,7 @@
       S.t = now; if (S.key !== key) { S.key = key; S.cur = null; S.a = 0; S.chk = 0; }
       if (now - S.chk > .35) { S.chk = now; S.nx = look(); if (S.nx && S.cur && S.nx[0] === S.cur[0]) S.last = now; }
       if (!S.cur && S.nx && !off) { S.cur = S.nx; S.a = 0; S.t0 = S.last = now; }
-      if (S.cur) { const same = S.nx && S.nx[0] === S.cur[0], keep = !off && (now - S.t0 < 7 || same || (!S.nx && now - S.last < 4)); S.a = clamp(S.a + (keep ? dt / .7 : -dt / .7), 0, 1); if (S.a <= 0 && !keep) S.cur = null; }
+      if (S.cur) { const same = S.nx && S.nx[0] === S.cur[0], tun = /トンネル$/.test(S.cur[0]), keep = !off && (same || (!tun && (now - S.t0 < 7 || (!S.nx && now - S.last < 4)))); S.a = clamp(S.a + (keep ? dt / .7 : -dt / .7), 0, 1); if (S.a <= 0 && !keep) S.cur = null; }
       it = S.cur; a = S.a * S.a * (3 - 2 * S.a);
     }
     if (!it || a < .01) return;
@@ -118,7 +118,7 @@
 
    
   const save = () => { try { localStorage.setItem('rail-guide', P.guide.on ? '1' : '0'); } catch (e) {   } };
-  const show = () => { const b = document.getElementById('guideBtn'); if (b) { b.textContent = P.guide.on ? '車窓の案内を消す' : '車窓の案内を出す'; b.setAttribute('aria-pressed', P.guide.on ? 'true' : 'false'); } };
+  const show = () => { const b = document.getElementById('guideBtn'); if (b) { b.setAttribute('aria-pressed', P.guide.on ? 'true' : 'false'); } };
   try { P.guide.on = localStorage.getItem('rail-guide') !== '0'; } catch (e) {   }
   const init = () => { const b = document.getElementById('guideBtn'); if (b) b.addEventListener('click', () => { P.guide.on = !P.guide.on; save(); show(); }); show(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

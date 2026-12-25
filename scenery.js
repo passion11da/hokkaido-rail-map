@@ -690,7 +690,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
         else if (se.late) { rg(0, 400, [70, 74, 58], .3); rg(400, 1300, [112, 92, 74], .3); rg(1300, 3000, [126, 116, 108], .38); }
         else { rg(0, 800, [20, 50, 36], .26); rg(800, 1350, [128, 170, 92], .3); rg(1350, 3000, [138, 126, 112], .42); }    
         const tp = j === 5 ? tilePat(c, env, 'mtn', 0) : null;    
-        if (tp) { const sc2 = clamp(4.6 / km, .3, .8); tp.setTransform({ a: sc2, b: 0, c: 0, d: sc2, e: px(0, km), f: 0 }); c.globalAlpha = (j === 5 ? .85 : .6) * aa; c.fillStyle = tp; c.imageSmoothingEnabled = false; c.fillRect(X0, Math.max(-2, top - 2), WL, hz - Math.max(-2, top - 2) + 2); c.imageSmoothingEnabled = true; c.globalAlpha = 1; }
+        if (tp) { const sc2 = clamp(4.6 / km, .3, .8); tp.setTransform({ a: sc2, b: 0, c: 0, d: sc2, e: px(0, km), f: 0 }); c.globalAlpha = (se.snow || se.late ? .42 : .85) * aa; c.fillStyle = tp; c.imageSmoothingEnabled = false; c.fillRect(X0, Math.max(-2, top - 2), WL, hz - Math.max(-2, top - 2) + 2); c.imageSmoothingEnabled = true; c.globalAlpha = 1; }
       }
       if (!o.lite && jx.length > 2) {    
         const dkS = [], ltS = [], ha = 1 - h1 * .55;
@@ -1187,7 +1187,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
               const xl = Math.max(-20, Math.min(x0, x1)), xr = Math.min(W + 20, Math.max(x0, x1)), hm = Math.max(b0 - t0, b1 - t1); if (o.lite || hm < 5 || xr - xl < 6) return;
               for (let p = 0; p < 2; p++) {    
                 c.strokeStyle = rgb(air(lit(sn ? (p ? [176, 150, 108] : [196, 208, 230]) : mix(g0, p ? [186, 196, 110] : [34, 48, 30], .42), sn), dF), .8); c.lineWidth = clamp(hm * .035, .8, 1.8); c.beginPath();
-                for (let q = 0, n = Math.min(sn && p ? 26 : 90, (xr - xl) / 7 | 0); q < n; q++) { const u = hash(i * 13 + q, seed + p), x = x0 + (x1 - x0) * u, v = hash(i * 17 + q, seed + 4 + p), y = (t0 + (t1 - t0) * u) * (1 - v) + (b0 + (b1 - b0) * u) * v, h = hm * (.1 + .13 * hash(q, seed + 8)); for (let z = -1; z < 2; z++) { c.moveTo(x, y); c.lineTo(x + z * h * .45, y - h * (z ? .75 : 1)); } }
+                for (let q = 0, n = Math.min(sn && p ? 26 : 90, (xr - xl) / 7 | 0); q < n; q++) { const u = hash(i * 13 + q, seed + p), x = x0 + (x1 - x0) * u, v = hash(i * 17 + q, seed + 4 + p), y = (t0 + (t1 - t0) * u) * (1 - v) + (b0 + (b1 - b0) * u) * v, h = Math.min(hm * (.1 + .13 * hash(q, seed + 8)), f * (.7 + .6 * hash(q, seed + 9)) / (dF * 1000)); for (let z = -1; z < 2; z++) { c.moveTo(x, y); c.lineTo(x + z * h * .45, y - h * (z ? .75 : 1)); } }
                 c.stroke();
               }
             };
@@ -1310,17 +1310,18 @@ const TILE_MIN = { paddy: 30, wood: 22 };
         });
         if (k >= 3 && cls === 'w' && !o.lite) late.push(() => {    
           const yT = (ya + yb) / 2, yB = (yaN + ybN) / 2, sF = f / (dF * 1000), sN = f / (Math.max(dN, km * .75) * 1000), tall = yB - yT, nR = Math.min(9, Math.floor(tall / Math.max(3.4, (sF + sN) * 3.6)));
+          if (se.snow && nR >= 1) { c.fillStyle = rgb(air(lit([226, 232, 242], 1), km), .5); c.beginPath(); c.moveTo(xaF, ya); c.lineTo(xbF, yb); c.lineTo(xbN, ybN); c.lineTo(xaN, yaN); c.closePath(); c.fill(); }    
           if (nR >= 1 && Math.abs(xbF - xaF) > 2) for (let r = 0; r < nR; r++) {
             const v = (r + .75) / (nR + .5), sR = sF + (sN - sF) * v, xL = xaF + (xaN - xaF) * v, xR = xbF + (xbN - xbF) * v, yL = ya + (yaN - ya) * v, yR = yb + (ybN - yb) * v, cw = Math.max(2.6, sR * 8), n = Math.min(60, Math.ceil(Math.abs(xR - xL) / cw)), sgn = sx > 0 ? 1 : -1;
             for (const pass of [0, 1]) {
               c.beginPath();
               for (let q = 0; q < n; q++) {
-                const h1 = hash(i * 61 + q + r * 17, k + 1810), h2 = hash(i * 67 + q + r * 19, k + 1820), u = (q + .5 + (h1 - .5) * .7) / n, x = xL + (xR - xL) * u, y = yL + (yR - yL) * u + sR * 3 * (h2 - .5), ht = Math.max(3, sR * (11 + 7 * h1)), w = cw * (.5 + .22 * h2), con = h2 < .2 + .6 * hash(i >> 1, r + 1840), rx = ht * (.34 + .12 * h1), ry = ht * (.3 + .06 * h2);    
+                const h1 = hash(i * 61 + q + r * 17, k + 1810), h2 = hash(i * 67 + q + r * 19, k + 1820); if (se.snow && hash(i * 71 + q + r * 23, k + 1850) < .3) continue; const u = (q + .5 + (h1 - .5) * .7) / n, x = xL + (xR - xL) * u, y = yL + (yR - yL) * u + sR * 3 * (h2 - .5), ht = Math.max(3, sR * (11 + 7 * h1)), w = cw * (.5 + .22 * h2), con = h2 < .2 + .6 * hash(i >> 1, r + 1840), rx = ht * (.34 + .12 * h1), ry = ht * (.3 + .06 * h2);    
                 if (pass) { if (con) { c.moveTo(x, y - ht); c.lineTo(x + sgn * w * .72, y); c.lineTo(x + sgn * w * .06, y); } else { const X2 = x + sgn * rx * .28, Y2 = y - ry * 1.25; c.moveTo(X2 + rx * .58, Y2); c.ellipse(X2, Y2, rx * .58, ry * .5, 0, 0, TWO_PI); } }
                 else if (con) { c.moveTo(x, y - ht); c.lineTo(x + w * .72, y + 1); c.lineTo(x - w * .72, y + 1); } else { c.moveTo(x + rx, y - ry * .95); c.ellipse(x, y - ry * .95, rx, ry, 0, 0, TWO_PI); }
               }
-              const t1 = .5 + .5 * hash(i >> 1, r + 1830), base = se.snow ? lit([74, 94, 90], .4) : se.autumn ? lit(mix([150, 104, 46], [58, 88, 54], t1)) : se.late ? lit(mix([116, 98, 70], [66, 84, 62], t1)) : mix(col, lit([30, 62, 42]), .42 + .2 * t1);
-              c.fillStyle = pass ? rgb(air(mix(base, se.snow ? lit([226, 234, 244], 1) : lit(se.autumn ? [226, 164, 74] : [150, 186, 100]), se.snow ? .6 : .34), km), .75) : rgb(air(base, km)); c.fill();
+              const t1 = .5 + .5 * hash(i >> 1, r + 1830), base = se.snow ? lit(mix([104, 104, 112], [70, 88, 88], t1), .5) : se.autumn ? lit(mix([150, 104, 46], [58, 88, 54], t1)) : se.late ? lit(mix([116, 98, 70], [66, 84, 62], t1)) : mix(col, lit([30, 62, 42]), .42 + .2 * t1);
+              c.fillStyle = pass ? rgb(air(mix(base, se.snow ? lit([226, 234, 244], 1) : lit(se.autumn ? [226, 164, 74] : [150, 186, 100]), se.snow ? .3 : .24), km), se.snow ? .55 : .7) : rgb(air(base, km)); c.fill();
             }
           }
         });
@@ -1516,6 +1517,9 @@ const TILE_MIN = { paddy: 30, wood: 22 };
      
      
     const RL = P.rail, iNow = Math.round(pos), flNow = sc.flag[ci(iNow)] || '', stepDir = t.dir ? -1 : 1;
+     
+    let mouth = null;
+    { const b = Math.floor(pos), ta = sc.flag[ci(b)] === 't', tb = sc.flag[ci(b + 1)] === 't', x = W / 2 + fwd * (b + .5 - pos) * sc.step * 1000 * W / 24; if (ta !== tb && x > -W * .06 && x < W * 1.06) { let key = tb ? b + 1 : b; while (key > 0 && sc.flag[key - 1] === 't') key--; mouth = { x, right: tb === (fwd > 0), key }; } }    
     let spanI = iNow, exitKm = null, enterKm = null;
     if (flNow === 't' || flNow === 'b') {
       while (spanI > 0 && sc.flag[spanI - 1] === flNow) spanI--;
@@ -1526,12 +1530,12 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     }
     const nearLand = land(i0, 0), R = RL && {
       c, W, H, hz, f, fwd, ahead: fwd, d: t.d, v: t.v || 0, eyeZ: eye, py, lit, air, day, night, L, se, now: o.now, lite: !!o.lite, lightKey,
-      landNear: nearLand === 'r' || nearLand === 'o' ? land(i0, 1) : nearLand, flag: flNow === 'c' ? '' : flNow, exitKm, enterKm, spanKey: spanI,
+      landNear: nearLand === 'r' || nearLand === 'o' ? land(i0, 1) : nearLand, flag: flNow === 'c' || (mouth && flNow === 't') ? '' : flNow, exitKm, enterKm, spanKey: spanI,
       did: !!(XD && XD.did(i0)), urbNear: urbAt ? urbAt(i0, 0) : '',    
     };
-    if (RL) { if (flNow !== 't') { if (GM) GM.c = c; const cutV = GM && P.mapCut(GM); RL.verge(R); if (cutV) c.restore(); if (GM) { GM.c = c; P.mapFront(GM); } RL.poles(R); }
+    if (RL) { if (flNow !== 't' || mouth) { if (GM) GM.c = c; const cutV = GM && P.mapCut(GM); RL.verge(R); if (cutV) c.restore(); if (GM) { GM.c = c; P.mapFront(GM); } RL.poles(R); }
        
-      const gt = GM && P.mapGate(MD, t.d, GM.flag, sc.step, .22); P.near = { gate: gt && flNow !== 't' ? (gt[0] - t.d) * (t.dir ? -1 : 1) * 1000 : null, pass: 0, t: performance.now() };
+      const gt = GM && P.mapGate(MD, t.d, GM.flag, sc.step, .22); P.near = { gate: gt && flNow !== 't' ? (gt[0] - t.d) * (t.dir ? -1 : 1) * 1000 : null, ax: fwd * (t.dir ? -1 : 1), bridge: flNow === 'b', pass: 0, t: performance.now() };    
       if (o.passing && o.passing.length && flNow !== 't' && P.passTrain) P.near.pass = P.passTrain({ c, W, H, f, hz, se, lit, air, night, ahead: fwd * (t.dir ? -1 : 1) }, o.passing);
     } else {
      
@@ -1646,15 +1650,19 @@ const TILE_MIN = { paddy: 30, wood: 22 };
       }
     }
      
-    let tn = 0; for (let j = -1; j <= 1; j++) if (sc.flag[ci(Math.round(pos) + j)] === 't') tn += j === 0 ? .6 : .2;
-    if (sc.flag[Math.round(pos)] === 't') tn = Math.max(tn, .9);
-    if (tn > 0) { if (RL) RL.tunnel(R, Math.min(1, tn + .1)); else tunnel(c, W, H, t, Math.min(1, tn + .1), o, day); }
+    const tn = mouth ? .5 : flNow === 't' ? 1 : 0;
+    if (tn) {
+      c.save(); if (mouth) { c.beginPath(); if (mouth.right) c.rect(mouth.x, 0, W, H); else c.rect(0, 0, mouth.x, H); c.clip(); }
+      if (RL) RL.tunnel(mouth ? Object.assign({}, R, { flag: 't', spanKey: mouth.key }) : R, 1); else tunnel(c, W, H, t, 1, o, day);
+      c.restore();
+      if (mouth && RL && RL.mouth) RL.mouth(R, mouth.x, mouth.right, se.snow);
+    }
      
      
      
     if (RL) {
       const OP = P.opts || {}, wOn = o.weather != null ? o.weather : OP.weather, fr = o.frame != null ? o.frame : OP.frame;
-      if (P.air && wOn && !o.lite) P.air(R, wOn);
+      if (P.air && wOn && !o.lite && tn < 1) { if (mouth) { c.save(); c.beginPath(); c.rect(mouth.right ? 0 : mouth.x, 0, mouth.right ? mouth.x : W, H); c.clip(); } P.air(R, wOn); if (mouth) c.restore(); }    
       if (fogA > 0 && tn < .5) {    
         const fg = c.createLinearGradient(0, 0, 0, H), w1 = lit([226, 234, 242], .5), w2 = lit([206, 214, 216], .5); fg.addColorStop(0, rgb(mix(SK.air, w1, .55))); fg.addColorStop(.58, rgb(mix(SK.bot, w1, .5))); fg.addColorStop(.66, rgb(mix(lit(se.snow ? [232, 238, 246] : se.grass), w2, .62))); fg.addColorStop(1, rgb(mix(lit(se.snow ? [220, 228, 240] : se.grass), w2, .5)));
         c.globalAlpha = fogA * fogA * (3 - 2 * fogA); c.fillStyle = fg; c.fillRect(0, 0, W, H); c.globalAlpha = 1;

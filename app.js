@@ -135,6 +135,10 @@
   if (HIST) for (const l of HIST.labels) labels.push({ name: l[0], x: l[1] * COS, y: l[2], ghost: true, hist: true, b: l[3], e: l[4] });
 
   let mode = 'overlay', year = 2005, trains = [], follow = null;
+  
+
+  let away = false, last = null;
+  const tied = () => follow && !away;
    
   const routeOn = r => {
     if (mode === 'year') {
@@ -186,7 +190,7 @@
     baseZ = Math.min(W / (6.9 * COS), (H - 40) / 4.5) * .96;
     view.z = view.z === old || !old ? baseZ : view.z * baseZ / old;
   }
-  function wide() { follow = null; target = { cx: 142.75 * COS, cy: 43.48, z: baseZ }; }
+  function wide() { goAway(); target = { cx: 142.75 * COS, cy: 43.48, z: baseZ }; }
   let target = null;
   
 
@@ -481,7 +485,8 @@
     $('count').innerHTML = n + g === 0 ? '列車はみな眠っています' :
       (era ? `${year}年ごろなら <b>${n}</b> 本が走っています` : `いま <b>${n}</b> 本が走っています`) + (g ? `<span class="g"> + ありし日の列車 ${g} 本</span>` : '');
     const f = $('follow');
-    if (!follow) { f.hidden = true; focus.x = focus.y = 0; return; }
+    rideBar();
+    if (!tied()) { f.hidden = true; focus.x = focus.y = 0; return; }
     const t = follow, r = t.r, tl = r.runs[t.dir].tl, dep = s - t.t;
     f.hidden = false; f.classList.toggle('is-ghost', r.ghost && !era);
     $('fKind').textContent = era ? kindOf(r).label + `(${year}年ごろ)` : r.ghost ? 'ありし日の列車' + (r.y1 ? `(${r.y1}年ごろまで)` : '(2005年ごろ)') : r.K.label;
@@ -513,7 +518,7 @@
     $('fFrom').textContent = tl[0].name; $('fTo').textContent = tl[tl.length - 1].name;
      
     const eb = $('ekiBtn'), en = t.stopped ? tl[t.k].name : nx && nx.name;
-    if (eb) { eb.hidden = !(en && window.railBoard); if (en && eb.dataset.n !== en) { eb.dataset.n = en; eb.dataset.g = r.ghost && !era ? '1' : ''; eb.textContent = `${en}駅の画面`; } }
+    if (eb) { eb.hidden = !(en && window.railBoard); if (en && eb.dataset.n !== en) { eb.dataset.n = en; eb.dataset.g = r.ghost && !era ? '1' : ''; eb.textContent = `${en}駅を見る`; } }
   }
 
    
@@ -550,14 +555,14 @@
     trains = compute(s);
     if (follow) {
       const f = trains.find(t => t.id === follow.id);
-      if (f) { follow = f; const z = Math.max(view.z, baseZ * (f.r.K.city ? 14 : 5)); target = { cx: f.x - focus.x / z, cy: f.y + focus.y / z, z }; }
-      else { follow = null; }
+      if (f) { follow = f; if (!away) { const z = Math.max(view.z, baseZ * (f.r.K.city ? 14 : 5)); target = { cx: f.x - focus.x / z, cy: f.y + focus.y / z, z }; } }
+      else { follow = null; away = false; emit('follow'); }    
     }
     if (target) {
       const e = calm ? 1 : 1 - Math.pow(.0015, dt / 1000);
       view.cx += (target.cx - view.cx) * e; view.cy += (target.cy - view.cy) * e;
       view.z *= Math.pow(target.z / view.z, e); if (Math.abs(target.z / view.z - 1) < .002) view.z = target.z;    
-      if (!follow && Math.abs(target.z / view.z - 1) < .002) target = null;
+      if (!tied() && Math.abs(target.z / view.z - 1) < .002 && Math.hypot(target.cx - view.cx, target.cy - view.cy) * view.z < 1) target = null;
     }
     try { draw(s); hud(s); } catch (e) { fail('draw', e); }
     if (!sceneryOff) try {
@@ -603,7 +608,7 @@
     const dx = e.offsetX - p.x, dy = e.offsetY - p.y;
     if (pts.size === 1) {
       moved += Math.abs(dx) + Math.abs(dy);
-      if (moved > 6) { view.cx -= dx / view.z; view.cy += dy / view.z; if (!follow) target = null; else if (moved > 40) { follow = null; target = null; } }
+      if (moved > 6) { view.cx -= dx / view.z; view.cy += dy / view.z; if (!tied()) target = null; else if (moved > 40) { goAway(); target = null; } }
     }
     p.x = e.offsetX; p.y = e.offsetY;
     if (pts.size === 2) {
@@ -620,11 +625,11 @@
   $('zoomIn').onclick = () => zoomTo(1.8); $('zoomOut').onclick = () => zoomTo(1 / 1.8); $('zoomAll').onclick = wide;
   function zoomTo(f) {    
     const z = Math.max(baseZ * .7, Math.min(baseZ * 80, (target ? target.z : view.z) * f));
-    if (follow) { view.z = z; return; }
+    if (tied()) { view.z = z; return; }
     target = { cx: target ? target.cx : view.cx, cy: target ? target.cy : view.cy, z };
   }
    
-  setInterval(() => { const n = view.z > baseZ * 1.35 || !!follow; document.documentElement.classList.toggle('near', n); $('zoomAll').hidden = !n; }, 300);
+  setInterval(() => { const n = view.z > baseZ * 1.35 || !!tied(); document.documentElement.classList.toggle('near', n); $('zoomAll').hidden = !n; }, 300);
   cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * .0015)); }, { passive: false });
   function pick(px, py) {
     let best = 24, hit = null;
@@ -634,9 +639,14 @@
       const d = Math.hypot(sx(t.x) - px, sy(t.y) - py);
       if (d < best) { best = d; hit = t; }
     }
-    if (hit) startFollow(hit);
+    if (hit) { startFollow(hit); return; }
+     
+    if (view.z / baseZ < 3 || !window.railBoard) return;
+    let bs = null, bd = 16;
+    for (const q of stationList) { if (mode !== 'overlay' && q.ghost) continue; const d = Math.hypot(sx(q.lon * COS) - px, sy(q.lat) - py); if (d < bd) { bd = d; bs = q; } }
+    if (bs) window.railBoard.open(bs.name, { ghost: bs.ghost, fly: false });
   }
-  function startFollow(t) { setTimeout(() => emit('follow'), 0); follow = t; $('hint').style.opacity = 0; lastHud = 0; win = 0; winAuto = !!window.RailScenery; }
+  function startFollow(t) { setTimeout(() => emit('follow'), 0); follow = t; away = false; last = { id: t.id, name: t.r.name }; $('hint').style.opacity = 0; lastHud = 0; win = 0; winAuto = !!window.RailScenery; }
   function setSpeed(v) { speed = v; emit('speed'); for (const [id, x] of [['sp1', 1], ['sp60', 60], ['sp600', 600]]) $(id).setAttribute('aria-pressed', String(x === v)); }
   $('sp1').onclick = () => setSpeed(1); $('sp60').onclick = () => setSpeed(60); $('sp600').onclick = () => setSpeed(600);
   $('nowBtn').onclick = () => { simNow = Date.now(); offset = 0; setSpeed(1); emit('time'); };
@@ -645,7 +655,7 @@
     mode = m; lastHud = 0;
     for (const x of ['overlay', 'now', 'year']) $('m-' + x).setAttribute('aria-pressed', String(x === m));
     $('yearRow').hidden = m !== 'year' || !HIST; $('year').value = year; $('yearOut').textContent = year + '年ごろ';
-    if (follow && !routeOn(follow.r)) { follow = null; target = null; }
+    if (follow && !routeOn(follow.r)) { follow = null; away = false; target = null; }
     updateKm(); emit('mode');
   }
   function setYear(y) { year = Math.max(1950, Math.min(2026, y | 0)); setMode('year'); }
@@ -674,9 +684,20 @@
   $('sideBtn').onclick = () => { win = 1 - win; winAuto = false; lastHud = 0; };
   $('bigBtn').onclick = () => setBig(!$('follow').classList.contains('big'));
   $('wideBtn').onclick = wide; $('unfollowBtn').onclick = unfollow;
-  if ($('ekiBtn')) $('ekiBtn').onclick = () => { const n = $('ekiBtn').dataset.n, g = !!$('ekiBtn').dataset.g; if (!n || !window.railBoard) return; unfollow(); window.railBoard.open(n, { ghost: g, fly: true }); };
+  if ($('ekiBtn')) $('ekiBtn').onclick = () => { const n = $('ekiBtn').dataset.n, g = !!$('ekiBtn').dataset.g; if (!n || !window.railBoard) return; window.railBoard.open(n, { ghost: g, fly: true }); };
    
-  function unfollow() { follow = null; target = null; emit('follow'); }
+  function unfollow() { follow = null; away = false; target = null; emit('follow'); }
+  function goAway() { if (!tied()) return; away = true; lastHud = 0; emit('follow'); }    
+  function comeBack() { if (follow) { away = false; lastHud = 0; emit('follow'); return true; } const t = last && trains.find(x => x.id === last.id); if (t) startFollow(t); return !!t; }
+   
+  function rideBar() {
+    const el = $('ride'); if (!el) return; const t = follow || (last && trains.find(x => x.id === last.id)), show = !!t && !tied();
+    if (!t && !follow && last && trains.length) last = null;
+    el.hidden = !show; if (!show) return; const k = (follow ? 'n|' : 'l|') + t.id; if (el.dataset.k === k) return; el.dataset.k = k;
+    el.classList.toggle('on', !!follow); $('rideTxt').textContent = follow ? '乗車中' : 'さっきの列車'; $('rideName').textContent = t.r.name;
+    $('rideBack').textContent = follow ? '車窓にもどる' : 'また乗る'; $('rideOff').textContent = follow ? '降りる' : 'とじる';
+  }
+  if ($('ride')) { $('rideBack').onclick = comeBack; $('rideOff').onclick = () => { if (follow) unfollow(); else last = null; lastHud = 0; rideBar(); }; }
   function setBig(b) { setTimeout(() => emit('big'), 0); $('follow').classList.toggle('big', !!b); $('bigBtn').textContent = b ? '車窓を小さく' : '車窓を大きく'; }
    
   $('menuBtn').onclick = e => { if (wideScreen()) { unfold(); return; } const o = $('controls').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(o)); e.currentTarget.setAttribute('aria-pressed', String(o)); };
@@ -694,12 +715,12 @@
     const c = $('controls'), busy = c.matches(':hover') || c.contains(document.activeElement) || !$('about').hidden;
     const touring = !!(window.railTour && railTour.running);
      
-    if (!busy && (touring ? performance.now() - lastTouch > 1500 : performance.now() - lastTouch > (follow ? 3000 : 10000))) c.classList.add('folded');
+    if (!busy && (touring ? performance.now() - lastTouch > 1500 : performance.now() - lastTouch > (tied() ? 3000 : 10000))) c.classList.add('folded');
   }, 500);
   $('aboutBtn').onclick = () => { $('about').hidden = false; $('aboutClose').focus(); };
   $('aboutClose').onclick = () => { $('about').hidden = true; };
   $('about').addEventListener('click', e => { if (e.target.id === 'about') $('about').hidden = true; });
-  addEventListener('keydown', e => { if (e.key === 'Escape') { $('about').hidden = true; unfollow(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('about').hidden) $('about').hidden = true; else goAway(); } });    
   setTimeout(() => { $('hint').style.opacity = 0; }, 9000);
 
    
@@ -717,13 +738,13 @@
   window.rail = {
     setTime(hhmm, date) { const d = date ? new Date(date + 'T00:00:00+09:00') : new Date(Date.now() + 9 * 3600e3); const base = date ? d.getTime() : Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 9 * 3600e3; simNow = base + hm(hhmm) * 1000; offset = simNow - Date.now(); emit('time'); },
     now() { simNow = Date.now(); offset = 0; setSpeed(1); emit('time'); },
-    setSpeed, setMode, setYear, playYears, stopPlay, unfollow, setBig, wide,
+    setSpeed, setMode, setYear, playYears, stopPlay, unfollow, setBig, wide, goAway, comeBack,
     setWin(n) { win = n ? 1 : 0; winAuto = false; lastHud = 0; },
      
     followId(id) { const pick = hit => trains.find(x => hit(x) && !x.stopped) || trains.find(hit); const t = pick(x => x.id === id) || pick(x => x.r.id === id) || (id.replace(/\/$/, '').includes('/') ? null : pick(x => x.id.startsWith(id.replace(/\/$/, '') + '/'))); if (t) startFollow(t); return !!t; },
     followRandom(filter) { const c = trains.filter(x => !x.r.K.city && !x.stopped && (!filter || filter(x))); if (!c.length) return false; startFollow(c[Math.floor(Math.random() * c.length)]); return true; },
-    flyTo(lon, lat, zoom) { follow = null; target = { cx: lon * COS, cy: lat, z: baseZ * (zoom || 6) }; emit('follow'); },
-    get state() { return { mode, year, speed, big: $('follow').classList.contains('big'), win, follow: follow ? { id: follow.id, route: follow.r.id, name: follow.r.name, ghost: follow.r.ghost, stopped: follow.stopped } : null, playing: !!playTimer, sec: secOfDay(simNow), ms: simNow, hasHistory: !!HIST, zoom: view.z / baseZ }; },
+    flyTo(lon, lat, zoom) { away = !!follow; target = { cx: lon * COS, cy: lat, z: baseZ * (zoom || 6) }; emit('follow'); },
+    get state() { return { mode, year, speed, big: $('follow').classList.contains('big'), win, follow: follow ? { id: follow.id, route: follow.r.id, name: follow.r.name, ghost: follow.r.ghost, stopped: follow.stopped } : null, away, playing: !!playTimer, sec: secOfDay(simNow), ms: simNow, hasHistory: !!HIST, zoom: view.z / baseZ }; },
     glowGone(ms) { glowUntil = performance.now() + (ms || 0); },
     get trains() { return trains; }, get errors() { return errors.slice(); }, get sceneryOff() { return sceneryOff; }, get lite() { return lite; }, setFine(v) { fine = !!v; }, get sceneQ() { return sceneQ; },
     routes: routes.map(r => ({ id: r.id, name: r.name, kind: r.kind, era: r.era, ghost: r.ghost, km: r.len, from: r.stops[0].name, to: r.stops[r.stops.length - 1].name, born: r.born, died: r.died, y1: r.y1 || null })),

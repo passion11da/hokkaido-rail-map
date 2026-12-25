@@ -219,7 +219,7 @@
   let frameOn = true; try { if (localStorage.getItem(FRAME_KEY) === '0') frameOn = false; } catch (_) {   }
   const applyFrame = () => {
     P.opts = P.opts || {}; P.opts.frame = frameOn ? 'kiha' : 'none';
-    const b = document.getElementById('frameBtn'); if (b) { b.textContent = frameOn ? '窓枠を外す' : '窓枠を付ける'; b.setAttribute('aria-pressed', frameOn ? 'true' : 'false'); }
+    const b = document.getElementById('frameBtn'); if (b) { b.setAttribute('aria-pressed', frameOn ? 'true' : 'false'); }
   };
   const wireFrame = () => {
     const b = document.getElementById('frameBtn');

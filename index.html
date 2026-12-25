@@ -255,8 +255,21 @@ html.near #clock::before { opacity: .82; }
 #follow.big .f-head h2 { padding-right: 0; }
 #follow .row.main { margin-top: 8px; }
 #follow .row.sub { margin-top: 4px; gap: 0 4px; }
-#follow .row.sub button { background: transparent; color: var(--ink-soft); padding: 8px 9px; font-size: 12.5px; font-weight: 500; }
-#follow .row.sub button:hover { color: var(--ink); }
+#follow .row.sub button { padding: 8px 11px; font-size: 12.5px; }
+
+button.sw, :root[data-kata] button.sw[aria-pressed] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--wash); color: var(--ink); border-color: transparent; font-weight: 500; box-shadow: none; }
+button.sw[hidden] { display: none !important; }
+button.sw::after { content: ""; flex: none; width: 30px; height: 18px; border-radius: 9px; background: radial-gradient(circle at 9px 50%, #fff 6.5px, transparent 7px), var(--off, #9aa09c); transition: background-color var(--t); }
+button.sw[aria-pressed="true"]::after { background: radial-gradient(circle at 21px 50%, #fff 6.5px, transparent 7px), #2f8a3c; }
+button.sw:hover, :root[data-kata] button.sw[aria-pressed]:hover { border-color: var(--lamp); }
+
+.acts button, button.quiet, .chip.quiet { background: var(--wash); color: var(--ink); }
+
+#ride { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; padding: 9px 11px 11px; background: var(--sheet); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+#ride[hidden] { display: none; }
+#ride .r-t { flex: 1 0 100%; font-size: 13px; line-height: 1.4; } #ride .r-t span { color: var(--ink-soft); margin-right: .6em; } #ride .r-t b { font-weight: 700; }
+#ride.on .r-t span { color: #fff; background: #2f8a3c; border-radius: 4px; padding: 2px 6px; font-weight: 700; font-size: 11.5px; }
+#ride button { padding: 9px 12px; min-height: 38px; } #rideBack, :root[data-kata] #rideBack { flex: 1; background: #2f8a3c; color: #fff; font-weight: 700; }
 #follow.big { grid-template-rows: auto 1fr auto; }
 #follow.big .f-view { grid-row: 1 / 4; }
 #follow.big .row.main { grid-row: 2; align-self: end; }
@@ -323,6 +336,7 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
     <div id="time">--:--:--</div>
     <div id="date"></div>
     <div id="count"></div>
+    <div id="ride" hidden role="group" aria-label="乗っている列車"><div class="r-t"><span id="rideTxt"></span><b id="rideName"></b></div><button id="rideBack"></button><button id="rideOff"></button></div>
     <div id="searchSlot"></div>
   </div>
 
@@ -375,9 +389,9 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
       <canvas id="win" aria-label="この列車の窓から見えるはずの風景(土地利用と標高からの絵)"></canvas>
       <div class="scene" id="fScene"></div>
     </div>
-    <div class="row main"><button id="sideBtn">反対の窓を見る</button><button id="bigBtn">車窓を大きく</button><button id="soundBtn" hidden aria-pressed="false">音を出す</button></div>
-    <div class="row sub"><button id="ekiBtn" hidden></button><button id="guideBtn" aria-pressed="true">車窓の案内を消す</button><button id="frameBtn" aria-pressed="true">窓枠を外す</button></div>
-    <button id="unfollowBtn" title="追いかけるのをやめて、地図に戻る(Esc)">降りる</button>
+    <div class="row main"><button id="sideBtn">反対の窓を見る</button><button id="bigBtn">車窓を大きく</button><button id="soundBtn" class="sw" hidden aria-pressed="false">音</button></div>
+    <div class="row sub"><button id="ekiBtn" hidden></button><button id="guideBtn" class="sw" aria-pressed="true">山や名所の名前</button><button id="frameBtn" class="sw" aria-pressed="true">窓枠</button></div>
+    <button id="unfollowBtn" title="この列車を降りる(乗ったまま地図を見るには、地図を動かすか Esc)">降りる</button>
   </div>
 
   <div class="hud" id="zoomBar" role="group" aria-label="地図の大きさ">

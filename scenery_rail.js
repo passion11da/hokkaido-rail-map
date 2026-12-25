@@ -149,7 +149,9 @@
       }
       grounding(g, w, h, .25); return;
     }
-    g.fillStyle = rgb(C([30, 56, 34], 0, 0), 1); ell(g, w / 2, h * .8, w * .46, h * .2); g.fill();
+     
+    g.save(); g.translate(w / 2, h * .93); g.scale(1, .16); { const gr = g.createRadialGradient(0, 0, 0, 0, 0, w * .47); gr.addColorStop(0, 'rgba(12,24,14,.5)'); gr.addColorStop(.6, 'rgba(12,24,14,.26)'); gr.addColorStop(1, 'rgba(12,24,14,0)'); g.fillStyle = gr; g.fillRect(-w / 2, -w / 2, w, w); } g.restore();
+    g.fillStyle = rgb(C(se.autumn ? [74, 62, 34] : [36, 64, 38], 0, 0), 1); ell(g, w / 2, h * .74, w * .33, h * .17); g.fill();
     const aut = se.autumn, showy = rnd() < .18, cols = aut ? (showy ? [[200, 120, 40], [176, 64, 40], [216, 172, 60], [122, 134, 52]] : [[150, 132, 70], [128, 122, 62], [168, 148, 84], [112, 110, 58]]) : se.spring ? [[116, 160, 76], [140, 176, 90]] : [[52, 104, 54], [70, 124, 60], [92, 142, 70]];
     for (let L = 0; L < 6; L++) {
       const ty = h * (.84 - .125 * L), nn = 18 - L * 2;
@@ -1115,6 +1117,17 @@
   }
 
    
+  function mouth(R, x, right, snow) {
+    const { c, W, H, lit } = R, s = right ? -1 : 1, w = H * .34, L = k => rgb(lit(k, .1)); c.save();
+    c.fillStyle = L([150, 150, 146]); c.fillRect(Math.min(x, x + s * w), 0, w, H);
+    c.fillStyle = L([126, 126, 122]); const bh = H * .11; for (let r = 0; r * bh < H; r++) { c.fillRect(Math.min(x, x + s * w), r * bh, w, 1.5); for (let q = 0; q < 3; q++) c.fillRect(x + s * w * ((q + (r & 1 ? .5 : 0)) / 2.6 + .06), r * bh, 1.5, bh); }
+    c.fillStyle = L([176, 176, 170]); c.fillRect(Math.min(x, x + s * w * .16), 0, w * .16, H); c.fillStyle = 'rgba(14,16,20,.55)'; c.fillRect(Math.min(x, x + s * w * .04), 0, w * .04, H);
+    const gr = c.createLinearGradient(x + s * w, 0, x + s * w * 1.5, 0); gr.addColorStop(0, 'rgba(20,28,34,.34)'); gr.addColorStop(1, 'rgba(20,28,34,0)'); c.fillStyle = gr; c.fillRect(Math.min(x + s * w, x + s * w * 1.5), 0, w * .5, H);
+    if (snow) { c.fillStyle = L([240, 244, 250]); c.beginPath(); c.moveTo(x + s * w * .16, H); c.lineTo(x + s * w * .3, H * .86); c.quadraticCurveTo(x + s * w * .8, H * .74, x + s * w * 1.35, H); c.closePath(); c.fill(); }
+    c.restore();
+  }
+
+   
   function paintGlassRefl(g, w, h, rnd) {    
     for (let row = 0; row < 1; row++) {    
       const y = h * .24, n = 3, sp = w / n;
@@ -1144,5 +1157,5 @@
     else { c.fillStyle = 'rgba(0,0,0,.07)'; c.fillRect(0, 0, W, 6); c.fillStyle = 'rgba(0,0,0,.1)'; c.fillRect(0, H - 6, W, 6); }
   }
 
-  P.rail = { verge, poles, bridge, tunnel, glass };
+  P.rail = { verge, poles, bridge, tunnel, mouth, glass };
 })();

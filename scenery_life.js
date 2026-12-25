@@ -510,37 +510,24 @@
     else Object.assign(o, { dur: 38 + 14 * h(4), span: kind === 'geese' ? 10 + 3 * h(5) : 14 + 3 * h(5), y: env.hz * (.12 + .2 * h(6)), n: 7 + ((h(7) * 7) | 0) });
     return o;
   }
-   
-  function oneBird(c, x, y, span, yaw, dir, ph, flap, bank, col, wingcol, a, kite) {
+  
+
+  const SHAPE = { kite: { neck: .1, tail: 'fork', chord: 1, len: 1 }, crow: { neck: .1, tail: 'fan', chord: 1.05, len: .92 }, gull: { neck: .09, tail: 'short', chord: .72, len: 1.08 }, geese: { neck: .24, tail: 'short', chord: .8, len: .95 }, swans: { neck: .34, tail: 'short', chord: .85, len: 1 } };
+  function oneBird(c, x, y, B, a, bank, flap, lag, k, col, wingcol, al) {
+    c.globalAlpha = al; c.lineCap = 'round'; c.lineJoin = 'round';
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(bank), sb = Math.sin(bank), ce = Math.cos(.34), se2 = Math.sin(.34);    
+    const at = (u, v, w) => { const X = u * ca + v * sa * cb - w * sa * sb, Y = v * sb + w * cb, Z = u * sa - v * ca * cb + w * ca * sb; return [x + X * B, y - (Y * ce + Z * se2) * B]; };
+    const poly = (pts, col2) => { c.fillStyle = rgb(col2); c.beginPath(); pts.forEach((p, i) => { const q = at(p[0], p[1], p[2]); c[i ? 'lineTo' : 'moveTo'](q[0], q[1]); }); c.closePath(); c.fill(); };
      
-    c.globalAlpha = a; c.lineJoin = 'round'; c.lineCap = 'round';
-    const d = dir, B = span;
-    if (kite) {    
-      const rx = B * .5 * (.5 + .5 * yaw);
-      c.fillStyle = rgb(wingcol);
-      for (let side = -1; side <= 1; side += 2) {
-        const dy = side * bank * B * .25, tx = x + side * rx, ty = y + dy - B * .03;
-        c.beginPath(); c.moveTo(x, y - B * .05); c.quadraticCurveTo(x + side * rx * .5, y - B * .13 + dy * .4, tx, ty);
-        c.lineTo(tx - side * rx * .08, ty + B * .09); c.lineTo(tx - side * rx * .2, ty + B * .06); c.lineTo(tx - side * rx * .3, ty + B * .13);
-        c.quadraticCurveTo(x + side * rx * .35, y + B * .13, x + side * B * .04, y + B * .1); c.closePath(); c.fill();
-      }
-      c.fillStyle = rgb(col); c.beginPath(); c.ellipse(x, y, B * .06, B * .13, 0, 0, TAU); c.fill();
-      c.beginPath(); c.moveTo(x - B * .04, y + B * .1); c.lineTo(x - B * .08, y + B * .27); c.lineTo(x, y + B * .22); c.lineTo(x + B * .08, y + B * .27); c.lineTo(x + B * .04, y + B * .1); c.closePath(); c.fill();
-      c.beginPath(); c.arc(x + d * B * .01, y - B * .13, B * .045, 0, TAU); c.fill();
-      c.globalAlpha = 1; return;
-    }
-    const up = Math.sin(ph), phi = up * .95 + .1;    
-    const wing = (sx, col2, len, ang) => {    
-      const wxp = sx + d * len * .08, wyp = y - Math.sin(ang) * len * .52, ta = ang * .8 + (ang > 0 ? -.3 : .3) * Math.min(1, Math.abs(ang) * 2);
-      const tx = sx - d * len * .3, ty = y - Math.sin(ta) * len * 1.12;
-      c.fillStyle = rgb(col2); c.beginPath(); c.moveTo(sx + d * B * .08, y - B * .02); c.quadraticCurveTo(wxp + d * B * .02, wyp, tx + d * B * .02, ty);
-      c.lineTo(tx - d * B * .05, ty + (ang > 0 ? B * .035 : -B * .02)); c.quadraticCurveTo(wxp - d * B * .13, wyp + (ang > 0 ? B * .05 : -B * .01), sx - d * B * .15, y + B * .03); c.closePath(); c.fill();
-    };
-    wing(x + d * B * .03, wingcol, B * .45, phi * .8 + .1);    
-    c.fillStyle = rgb(col); c.beginPath(); c.ellipse(x, y, B * .21, B * .06, 0, 0, TAU); c.fill();    
-    c.beginPath(); c.arc(x + d * B * .22, y - B * .015, B * .045, 0, TAU); c.fill();                   
-    c.beginPath(); c.moveTo(x - d * B * .18, y - B * .03); c.lineTo(x - d * B * .34, y - B * .01); c.lineTo(x - d * B * .18, y + B * .04); c.closePath(); c.fill();    
-    wing(x + d * B * .05, col, B * .55, phi);                       
+    const W = (s, u, v) => { const v1 = Math.min(v, .2) * k.len, v2 = Math.max(0, v - .2) * k.len; return [u * k.chord, s * (v1 * Math.cos(flap) + v2 * Math.cos(lag) + .02), v1 * Math.sin(flap) + v2 * Math.sin(lag) + .01]; };
+    const wing = s => [W(s, .1, 0), W(s, .13, .2), W(s, .07, .36), W(s, .02, .5), W(s, -.03, .49), W(s, -.03, .44), W(s, -.07, .45), W(s, -.07, .36), W(s, -.09, .2), W(s, -.1, 0)];
+    const far = ca > 0 ? 1 : -1;    
+    poly(wing(-far), wingcol);
+    poly(k.tail === 'fork' ? [[-.12, -.02, 0], [-.31, -.08, 0], [-.27, 0, 0], [-.31, .08, 0], [-.12, .02, 0]] : k.tail === 'fan' ? [[-.12, -.02, 0], [-.29, -.07, 0], [-.31, 0, 0], [-.29, .07, 0], [-.12, .02, 0]] : [[-.12, -.03, 0], [-.22, -.035, 0], [-.22, .035, 0], [-.12, .03, 0]], col);
+    const line = (p, q, w) => { const m = at(...p), n = at(...q); c.strokeStyle = rgb(col); c.lineWidth = B * w; c.beginPath(); c.moveTo(m[0], m[1]); c.lineTo(n[0] + .1, n[1]); c.stroke(); };
+    line([-.13, 0, 0], [.1, 0, 0], .09); line([.1, 0, .005], [.1 + k.neck, 0, .015], k.neck > .15 ? .035 : .07);
+    if (k.neck > .15) { const h = at(.1 + k.neck, 0, .015); c.fillStyle = rgb(col); c.beginPath(); c.arc(h[0], h[1], B * .026, 0, TAU); c.fill(); }
+    poly(wing(far), mix(col, wingcol, .5));
     c.globalAlpha = 1;
   }
   function drawBirds(c, env, o, t) {
@@ -548,10 +535,10 @@
     if (kind === 'kite') {    
       const th = t / o.per * TAU, xc = o.xc + o.drift * t, x = xc + o.A * Math.cos(th * o.dir2), dep = Math.sin(th * o.dir2);
       const y = o.y + o.A * .12 * dep + 2 * Math.sin(t * .6);
-      const vx = -Math.sin(th * o.dir2) * o.dir2, dd = vx >= 0 ? 1 : -1, yw = clamp(Math.abs(Math.cos(th * o.dir2)) * .9 + .05, .05, .95);
-      const a = Math.min(1, t / 3, (o.dur - t) / 3), bank = .32 * dd * o.dir2;
+      const w = th * o.dir2, ang = Math.atan2(Math.cos(w), -Math.sin(w)) + (o.dir2 < 0 ? Math.PI : 0);    
+      const a = Math.min(1, t / 3, (o.dur - t) / 3), bank = .34 * o.dir2;
       const span = o.span * (.88 + .12 * dep);
-      oneBird(c, x, y, span, yw, dd, 0, false, bank, tc([62, 48, 40]), tc([84, 66, 54]), a, true);
+      oneBird(c, x, y, span, ang, bank, .1, .24, SHAPE.kite, tc([62, 48, 40]), tc([84, 66, 54]), a);
       return;
     }
     const u = t / o.dur, n = o.n, fr = kind === 'crow' ? 5 : kind === 'gull' ? 3 : kind === 'geese' ? 3.2 : 2.2;
@@ -560,8 +547,10 @@
       let dx, dy; const row = (j + 1) >> 1, side = j & 1 ? 1 : -1;
       if (kind === 'geese' || kind === 'swans') { dx = -dir * row * o.span * 2.3; dy = j === 0 ? 0 : (j & 1 ? 1 : -1) * row * o.span * 1.1; if (j === 0) { dx = 0; } }
       else { dx = -dir * j * o.span * 1.8 + (o.h(10 + j) - .5) * o.span; dy = (o.h(20 + j) - .5) * o.span * 1.4; }
-      const ph = t * fr * TAU + o.h(30 + j) * TAU, yaw = .35 + .25 * o.h(40 + j), by = o.y + dy + Math.sin(t * .7 + j) * 1.5 + (kind === 'geese' || kind === 'swans' ? (u - .5) * 6 : 0);
-      oneBird(c, x0 + dx, by, o.span * (.92 + .16 * o.h(50 + j)), yaw, dir, ph, !(kind === 'gull' && Math.sin(t * .35 + j * 2) > .5), 0, tc(cols[0]), tc(cols[1]), 1, false);
+      const by = o.y + dy + Math.sin(t * .7 + j) * 1.5 + (kind === 'geese' || kind === 'swans' ? (u - .5) * 6 : 0), glide = kind === 'gull' && Math.sin(t * .35 + j * 2) > .2;    
+      const ph = t * fr * TAU + o.h(30 + j) * TAU, am = glide ? 0 : kind === 'gull' ? .5 : .62, flap = glide ? .16 : Math.sin(ph) * am + .12, lag = glide ? -.06 : Math.sin(ph - .8) * am * 1.15 + .02;
+      const ang = (dir > 0 ? 0 : Math.PI) + (o.h(40 + j) - .5) * .3 + (kind === 'geese' || kind === 'swans' ? 0 : .3 * dir * (o.h(8) - .5));
+      oneBird(c, x0 + dx, by, o.span * 1.25 * (.92 + .16 * o.h(50 + j)), ang, glide ? Math.sin(t * .5 + j) * .12 : 0, flap, lag, SHAPE[kind], tc(cols[0]), tc(cols[1]), 1);
     }
   }
    

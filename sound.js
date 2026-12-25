@@ -53,9 +53,23 @@
     return b;
   }
 
+  
+
+  const BELL = .05, BELL_GAP = 60 / 130;
+  function strike() {
+    const sr = ctx.sampleRate, n = Math.round(sr * .6), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0), w = 2 * Math.PI;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, env = Math.min(1, t / .004) * (.82 * Math.exp(-t / .085) + .18 * Math.exp(-t / .24)) * Math.min(1, (n - i) / (sr * .05));
+      d[i] = env * (.5 * Math.sin(w * 700 * t) + .5 * Math.sin(w * 750 * t) + .09 * Math.exp(-t / .03) * (Math.sin(w * 1400 * t) + Math.sin(w * 1500 * t)));
+    }
+    return b;
+  }
+
   function build() {
     ctx = new AC();
-    const master = gain(0, ctx.destination), tunnel = filt('lowpass', 8000, 0, master);
+    const master = gain(0, ctx.destination), trim = gain(1, master), tunnel = filt('lowpass', 8000, 0, trim);    
+     
+    const bellP = ctx.createStereoPanner ? ctx.createStereoPanner() : null, bellG = gain(0, bellP || master), bellIn = filt('lowpass', 1100, .3, bellG); if (bellP) bellP.connect(master);
     const white = noiseBuffer(4, false), src = loop(white), bedG = gain(0, tunnel);
     const bed = BANDS.map(c => { const q = c < 200 ? 1.6 : 4.3, f = filt('bandpass', c, q), f2 = filt('bandpass', c, q), g = gain(0, bedG); src.connect(f); f.connect(f2); f2.connect(g); return g; });    
      
@@ -66,7 +80,10 @@
      
     const engG = gain(0, tunnel), eng = ctx.createBufferSource(); eng.buffer = engineCycle(); eng.loop = true;
     eng.connect(filt('lowpass', 1200, .5, engG)); eng.start();
-    N = { master, tunnel, bedG, bed, humG, engG, eng, white };
+    const passG = gain(0, master); loop(white).connect(filt('bandpass', 420, .5, passG));
+     
+    const brG = gain(0, master), br = loop(noiseBuffer(3, false)); br.connect(filt('bandpass', 170, 1.1, gain(.9, brG))); br.connect(filt('bandpass', 430, 2.2, gain(.5, brG))); br.connect(filt('bandpass', 860, 3, gain(.16, brG)));
+    N = { master, trim, tunnel, bedG, bed, humG, engG, eng, white, bellP, bellG, bellIn, passG, brG, strike: strike() };
   }
 
   const ramp = (p, v, t = .25) => p.setTargetAtTime(v, ctx.currentTime, t);
@@ -102,7 +119,8 @@
     if (t.id !== curId) { curId = t.id; acc = 0; prevV = t.v; wasStopped = t.stopped; }
     ramp(N.master.gain, .7, .6);
     const v = t.stopped ? 0 : t.v, ms = v / 3.6, x = Math.min(1, v / 110), accel = Math.max(0, Math.min(1, (v - prevV) / (dt || 1) / 3)); prevV += (v - prevV) * .2;
-    const elec = isElectric(t.r), city = t.r.kind === 'subway', express = t.r.kind === 'express';
+    const elec = isElectric(t.r), fastE = Math.min(1, v / 45); ramp(N.trim.gain, elec ? 1.35 - .87 * fastE : 1.3 + .2 * fastE, .5);    
+    const city = t.r.kind === 'subway', express = t.r.kind === 'express';
     let inTunnel = city;
     try { inTunnel = city || (window.RailScenery && RailScenery.words(t, 0) === 'トンネルの中'); } catch (_) {   }
     ramp(N.tunnel.frequency, inTunnel ? 1200 : 9000, .4);
@@ -136,12 +154,17 @@
     }
      
     const nr = window.RailSceneryParts && RailSceneryParts.near, fresh = nr && now - nr.t < 400 && R.state.speed <= 5;
-    if (fresh && nr.gate != null && Math.abs(nr.gate) < 190 && ctx.currentTime > (N.bellAt || 0) - .05) {
-      const s = nr.gate, dop = 1 + (s > 0 ? 1 : -1) * Math.min(.12, ms / 340) * Math.min(1, Math.abs(s) / 12), g = .07 / (1 + (s / 38) * (s / 38)) * (inTunnel ? .2 : 1), at = Math.max(ctx.currentTime + .02, N.bellAt || 0); N.bellAt = at + .42 / dop; N.bellN = (N.bellN || 0) + 1;
-      if (g > .002) for (const [h, a] of [[1, 1], [2.02, .28]]) { const o = ctx.createOscillator(), e = gain(0, N.tunnel); o.frequency.value = (N.bellN & 1 ? 735 : 690) * h * dop; o.connect(e); e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(g * a, at + .006); e.gain.exponentialRampToValueAtTime(.0004, at + .34); o.start(at); o.stop(at + .36); }
+    const s = fresh && nr.gate != null ? nr.gate : null, hear = s !== null && Math.abs(s) < 190 && !inTunnel;
+     
+    const far = hear ? 1 - Math.pow(Math.abs(s) / 190, 2) : 0;
+    ramp(N.bellG.gain, hear ? BELL * (v < 3 ? .6 : 1) * Math.pow(14 / Math.hypot(s, 14), .7) * far : 0, .12);
+    if (N.bellP && hear) ramp(N.bellP.pan, .75 * (nr.ax || 1) * s / Math.hypot(s, 18), .1);
+    if (hear && ctx.currentTime > (N.bellAt || 0) - .08) {
+      const dop = 1 + .8 * (ms / 340) * s / Math.hypot(s, 14), at = Math.max(ctx.currentTime + .02, N.bellAt || 0); N.bellAt = at + BELL_GAP / dop;    
+      const b = ctx.createBufferSource(); b.buffer = N.strike; b.playbackRate.value = dop; b.connect(N.bellIn); b.start(at);
     }
-    if (!N.passG) { N.passG = gain(0, N.tunnel); const s = loop(N.white); s.connect(filt('bandpass', 420, .5, N.passG)); }
-    ramp(N.passG.gain, fresh ? .55 * nr.pass * x : 0, .09);
+    ramp(N.passG.gain, fresh ? .8 * nr.pass * x : 0, .09);
+    ramp(N.brG.gain, fresh && nr.bridge && !inTunnel ? 1.1 * Math.min(1, v / 70) : 0, .18);
     if (t.stopped && !wasStopped) hiss(ctx.currentTime + .05);
     wasStopped = t.stopped;
   }
@@ -151,12 +174,12 @@
     try { localStorage.setItem('rail-sound', on ? '1' : '0'); } catch (_) {   }
     if (on) { if (!ctx) build(); ctx.resume(); last = 0; if (!timer) timer = setInterval(() => { try { tick(); } catch (e) {   } }, 50); }
     else if (ctx) { ramp(N.master.gain, 0, .15); setTimeout(() => { if (!on && ctx) ctx.suspend(); }, 600); }
-     
-  document.addEventListener('visibilitychange', () => { if (!ctx || !on) return; if (document.hidden) ctx.suspend(); else { last = 0; ctx.resume(); } });
-  const b = document.getElementById('soundBtn'); if (b) { b.textContent = on ? '音を消す' : '音を出す'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    const b = document.getElementById('soundBtn'); if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   }
+   
+  document.addEventListener('visibilitychange', () => { if (!ctx || !on) return; if (document.hidden) ctx.suspend(); else { last = 0; ctx.resume(); } });
   const b = document.getElementById('soundBtn');
-  if (b) { b.hidden = false; b.textContent = '音を出す'; b.setAttribute('aria-pressed', 'false'); b.onclick = () => setOn(!on); }
+  if (b) { b.hidden = false; b.setAttribute('aria-pressed', 'false'); b.onclick = () => setOn(!on); }
    
   if (on) { on = false; const go = () => { removeEventListener('pointerdown', go); removeEventListener('keydown', go); setOn(true); }; addEventListener('pointerdown', go); addEventListener('keydown', go); }
   window.railSound = { set: setOn, get on() { return on; }, get joints() { return joints; }, tap() { if (!ctx) return null; const d = ctx.createMediaStreamDestination(); N.master.connect(d); return d.stream; } };    

@@ -66,8 +66,16 @@
 #lineMap .lm-pick .none { padding: 8px 18px; font-size: 12px; color: var(--ink-soft); }
 html.lm-open #hint { display: none !important; }
 html.lm-open #follow { bottom: calc(var(--notice-h, 44px) + var(--lm-h, 300px) + 16px); }
-html.lm-open #follow #win, html.lm-open #follow #rib, html.lm-open #follow #fScene, html.lm-open #sideBtn, html.lm-open #bigBtn { display: none !important; }
-html.lm-open.lm-tight #follow .dir, html.lm-open.lm-tight #follow .ends, html.lm-open.lm-tight #followLineBtn { display: none !important; }
+
+html.lm-open #follow #rib, html.lm-open #follow #bar, html.lm-open #follow .ends, html.lm-open #follow .sum, html.lm-open #follow #fScene, html.lm-open #follow .dir, html.lm-open #follow .next, html.lm-open #follow .row, html.lm-open #follow .kind { display: none !important; }
+html.lm-open #follow h2 { margin: 0; font-size: 16px; } html.lm-open #follow .now { margin-top: 2px; font-size: 13.5px; }
+html.lm-open #follow #win { height: clamp(72px, calc(100svh - var(--notice-h, 44px) - var(--lm-h, 300px) - 250px), 230px) !important; }
+
+#lineMap .lm-eki { position: absolute; z-index: 4; width: 236px; padding: 10px; box-sizing: border-box; background: var(--sheet, #fff); }
+#lineMap .lm-eki[hidden] { display: none; }
+#lineMap .lm-eki .b-sign { padding: 8px 8px 6px; } #lineMap .lm-eki .b-kana { font-size: 22px; } #lineMap .lm-eki .b-name { font-size: 14px; margin: 1px 0 5px; } #lineMap .lm-eki .b-sign.no-kana .b-name { font-size: 20px; } #lineMap .lm-eki .b-band { height: 21px; font-size: 13px; } #lineMap .lm-eki .b-nb { margin-top: 4px; }
+#lineMap .lm-eki .lm-er { display: flex; gap: 6px; margin-top: 8px; } #lineMap .lm-eki .lm-er button { flex: 1 1 auto; padding: 9px 8px; font-size: 12.5px; }
+html.lm-open.lm-tight #follow .now { display: none !important; }
 @media (max-width: 560px) {
   #lineMap .lm-panel { left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); height: min(46vh, max(236px, 40vh)); }
   #lineMap .lm-head { padding: 8px 6px 0 14px; column-gap: 8px; }
@@ -81,7 +89,6 @@ html.lm-open.lm-tight #follow .dir, html.lm-open.lm-tight #follow .ends, html.lm
   #lineMap .lm-say { padding: 0 14px 2px; font-size: 12px; }
   #lineMap .lm-pick { width: calc(100vw - 32px); }
   #lineMap h2 { font-size: 19px; }
-  html.lm-open #follow .dir, html.lm-open #follow .ends { display: none !important; }
 }
 `;
     document.head.appendChild(css);
@@ -105,20 +112,38 @@ html.lm-open.lm-tight #follow .dir, html.lm-open.lm-tight #follow .ends, html.lm
     const closeBtn = chip('閉じる', 'lm-close');
     head.append(title, tools, closeBtn);
     const say = el('div', 'lm-say'); say.setAttribute('role', 'status');
-    const cv = el('canvas', 'lm-cv'); cv.setAttribute('aria-label', '路線図(横にずらして見る。駅を押すと地図がその駅へ動く)');
+    const cv = el('canvas', 'lm-cv'); cv.setAttribute('aria-label', '路線図(横にずらして見る。駅を押すと駅名標が出る)');
     panel.append(head, say, cv);
     const pick = el('div', 'lm-pick card'); pick.hidden = true;
     const q = el('input', 'field'); q.id = 'lineq'; q.type = 'text'; q.autocomplete = 'off'; q.spellcheck = false; q.placeholder = '線の名前でしぼる'; q.setAttribute('aria-label', '線の名前でしぼる');
     const ul = el('ul'); ul.setAttribute('aria-label', '線の一覧');
     pick.append(q, ul);
-    host.append(panel, pick);
+    const eki = el('div', 'lm-eki card b-in'); eki.hidden = true; eki.setAttribute('role', 'group'); eki.setAttribute('aria-label', '押した駅');
+    host.append(panel, pick, eki);
+     
+    let ekiRec = null;
+    function closeEki() { eki.hidden = true; ekiRec = null; }
+    function openEki(rec) {
+      const B = window.railBoard; if (!B || !B.sign) return; const n = rec.s.n, has = g => R.stations.some(s => s.name === n && !!s.ghost === g), ghost = !has(false) && has(true);
+       
+      const row0 = [lay.St, ...lay.Br.map(b => b.recs)].find(a => a.includes(rec)) || [], gone = recLook(rec) === 'gone', vis = row0.filter(r => r === rec || (shown(recLook(r)) && (gone || recLook(r) !== 'gone'))), k = vis.indexOf(rec);
+      const sg = B.sign(n, ghost, { prev: k > 0 ? vis[k - 1].s.n : '', next: k >= 0 && k < vis.length - 1 ? vis[k + 1].s.n : '' }); if (!sg) return; ekiRec = rec; eki.textContent = ''; eki.classList.toggle('is-ghost', recLook(rec) === 'gone'); eki.append(sg);
+      const row = el('div', 'lm-er'), go = el('button', '', '駅の画面を見る'), x = el('button', '', 'とじる'); go.type = x.type = 'button';
+      go.onclick = () => { closeEki(); close(); B.open(n, { ghost, fly: true }); }; x.onclick = closeEki; if (has(false) || has(true)) row.append(go); row.append(x); eki.append(row);
+      eki.hidden = false; placeEki();
+    }
+    function placeEki() {
+      if (eki.hidden || !ekiRec) return; const r = cv.getBoundingClientRect(), h = host.getBoundingClientRect(), x = ekiRec.x + offX() - scrollX, w = eki.offsetWidth, hh = eki.offsetHeight;
+      const top = panel.getBoundingClientRect().top - h.top - hh - 8;
+      eki.style.left = Math.round(Math.max(10, Math.min(h.width - w - 10, r.left - h.left + x - w / 2))) + 'px'; eki.style.top = Math.round(Math.max(8, top)) + 'px';
+    }
 
     const openBtn = el('button', 'chip', '路線図'); openBtn.type = 'button'; openBtn.id = 'lineMapBtn'; openBtn.setAttribute('aria-expanded', 'false');
     const pickRow = $('pickBtn') && $('pickBtn').parentNode;
     if (pickRow) pickRow.insertBefore(openBtn, pickRow.firstChild); else if ($('controls')) $('controls').append(openBtn);
-    const lineBtn = el('button', 'chip', 'この線の路線図'); lineBtn.type = 'button'; lineBtn.id = 'followLineBtn';
+    const lineBtn = el('button', 'chip', '路線図を見る'); lineBtn.type = 'button'; lineBtn.id = 'followLineBtn';
     const fRow = document.querySelector('#follow .row.sub');
-    if (fRow) fRow.insertBefore(lineBtn, $('frameBtn'));
+    if (fRow) fRow.insertBefore(lineBtn, $('guideBtn'));
 
      
      
@@ -520,7 +545,7 @@ html.lm-open.lm-tight #follow .dir, html.lm-open.lm-tight #follow .ends, html.lm
       if (APPROX && s.mode !== 'year' && lineAbsent(L.b, L.e)) return 'この線は、いまはありません(2005年ごろにはありました)';
       if (lineAbsent(L.b, L.e)) return `この線は、${s.mode === 'year' ? s.year + '年には、もう' : 'いまは'}ありません(〜${L.e})`;
       if (s.mode === 'year') return `${s.year}年の${L.name}` + (HAS_H ? ' ・ 「▶ さかのぼる」で、駅が増えたり減ったりするのを見る' : '');
-      return '駅を押すと、地図がその駅へ。分かれる線の名前を押すと、その線の路線図へ。' + (HAS_H ? '「▶ さかのぼる」で、昔からいままでを1年ずつ' : '');
+      return '駅を押すと、駅名標が出ます。分かれる線の名前を押すと、その線の路線図へ。' + (HAS_H ? '「▶ さかのぼる」で、昔からいままでを1年ずつ' : '');
     }
     function setSay(t, strong) { if (t === sayText && say.classList.contains('on') === !!strong) return; sayText = t; say.textContent = t; say.classList.toggle('on', !!strong); }
     const withKana = n => { const k = kanaOf(n); return k && k !== n ? `${n}(${k})` : n; };
@@ -749,6 +774,7 @@ html.lm-open.lm-tight #follow .dir, html.lm-open.lm-tight #follow .ends, html.lm
     function frame(ts) {
       raf = 0; if (!isOpen()) return;
       try { tick(ts); errN = 0; } catch (e) { errN++; try { console.error('[diagram]', e); } catch (_) {   } if (errN > 5) { close(); return; } }
+      placeEki();
       raf = requestAnimationFrame(frame);
     }
 
@@ -758,7 +784,7 @@ html.lm-open.lm-tight #follow .dir, html.lm-open.lm-tight #follow .ends, html.lm
       if (L.part) L = byId.get(L.part) || L;
       if ($('follow') && $('follow').classList.contains('big') && R.setBig) R.setBig(false);
       closePick();
-      const was = isOpen(), same = was && cur === L;
+      const was = isOpen(), same = was && cur === L; if (!same) closeEki();
       panel.hidden = false; root.classList.add('lm-open'); openBtn.setAttribute('aria-pressed', 'true');
       root.style.setProperty('--lm-h', panel.offsetHeight + 'px');
       if (!same) { yearSay = ''; prevYear = st8().mode === 'year' ? st8().year : null; }
@@ -781,7 +807,7 @@ html.lm-open.lm-tight #follow .dir, html.lm-open.lm-tight #follow .ends, html.lm
     }
     function close() {
       if (!isOpen()) return;
-      panel.hidden = true; closePick(); root.classList.remove('lm-open', 'lm-follow', 'lm-tight', 'lm-tour'); root.style.removeProperty('--lm-win');
+      panel.hidden = true; closePick(); closeEki(); root.classList.remove('lm-open', 'lm-follow', 'lm-tight', 'lm-tour'); root.style.removeProperty('--lm-win');
       openBtn.setAttribute('aria-pressed', 'false'); fromTour = sawTour = false; clearTimeout(endTimer);
       if (raf) cancelAnimationFrame(raf); raf = 0; lights = [];
       if (/^#rosenzu/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {   } }
@@ -959,10 +985,11 @@ html.lm-open.lm-tight #follow .dir, html.lm-open.lm-tight #follow .ends, html.lm
       if (bestS) {
         sel = { rec: bestS }; statKey = '';
         setSay(stationWords(bestS.s), true);
-        if (bestS.s.lon != null && bestS.s.lat != null) R.flyTo(bestS.s.lon, bestS.s.lat, 7);
+        openEki(bestS);
+        if (!(st8().follow && !st8().away) && bestS.s.lon != null && bestS.s.lat != null) R.flyTo(bestS.s.lon, bestS.s.lat, 7);    
         return;
       }
-      if (sel) { sel = null; statKey = ''; header(); }
+      closeEki(); if (sel) { sel = null; statKey = ''; header(); }
     }
     function switchTo(id, rec) {
       const screenX = rec.x + offX() - scrollX, name = rec.s.n;
@@ -985,6 +1012,7 @@ html.lm-open.lm-tight #follow .dir, html.lm-open.lm-tight #follow .ends, html.lm
       }
       if (what === 'play') onPlay();
       if (what === 'follow') { userAt = -1e9; fitFollow(); }
+      if (what === 'mode') closeEki();
     });
     if ($('follow') && window.MutationObserver) new MutationObserver(() => { if (isOpen()) fitFollow(); }).observe($('follow'), { attributes: true, attributeFilter: ['class', 'hidden'] });
     addEventListener('resize', () => { if (isOpen()) { placePick(); fitFollow(); } else placePick(); });
@@ -1029,6 +1057,7 @@ html.lm-open.lm-tight #follow .dir, html.lm-open.lm-tight #follow .ends, html.lm
        
       open: safe((id, opts) => {
         const ok = open(id == null ? (byId.has('soya') ? 'soya' : lines[0].id) : id);
+        if (ok && opts && opts.station && lay) { const r = lay.St.concat(...lay.Br.map(b => b.recs)).find(v => v.s.n === opts.station); if (r) { sel = { rec: r }; statKey = ''; setSay(stationWords(r.s), true); scrollX = r.x - cw / 2; clampScroll(); userAt = performance.now(); chasing = false; requestAnimationFrame(() => openEki(r)); } }
         if (ok) { fromTour = !!(opts && opts.fromTour); sawTour = fromTour && !!(window.railTour && window.railTour.running); root.classList.toggle('lm-tour', fromTour); }
         return ok;
       }, false),

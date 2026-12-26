@@ -417,6 +417,9 @@
       }
     }
      
+    const eki = zr >= 3 && !follow ? stationList.filter(q => stationOn(q, zr) && sx(q.lon * COS) > -40 && sx(q.lon * COS) < W + 40 && sy(q.lat) > -20 && sy(q.lat) < H + 20) : [];
+    for (const q of eki) { c.beginPath(); c.arc(sx(q.lon * COS), sy(q.lat), zr > 8 ? 3.6 : 2.4, 0, 6.3); c.fillStyle = rgb(k.land); c.fill(); c.lineWidth = zr > 8 ? 1.6 : 1.1; c.strokeStyle = rgb(q.ghost && !era ? k.ghost : k.ink, .8); c.stroke(); }
+     
     const gs = Math.max(.5, Math.min(1.15, Math.sqrt(view.z / 190)));
     const tailKm = 16 * gs / view.z * KM, night = 1 - day;
     for (const t of trains) {
@@ -472,7 +475,13 @@
       c.font = (gh ? '400 11px ' : '500 12px ') + ff;
       c.lineWidth = KISO ? 3.6 : 3; c.lineJoin = 'round'; c.strokeStyle = rgb(k.land, KISO ? .9 : .7 * Math.max(day, .8)); c.strokeText(l.name, tx, ty);    
       c.fillStyle = gh ? rgb(KISO ? mix(k.ghost, k.light ? k.ghost : [40, 88, 140], .6) : k.ghost, KISO ? .95 : .85) : rgb(k.ink, KISO ? .92 : .82);    
-      c.fillText(l.name, tx, ty);
+      c.fillText(l.name, tx, ty); shown.add(l.name);
+    }
+     
+    if (zr >= 5) for (const q of eki) {
+      const x = sx(q.lon * COS), y = sy(q.lat), gh = q.ghost && !era; if (shown.has(q.name) || usedL.some(u => Math.abs(u[0] - x) < 13 * q.name.length + 14 && Math.abs(u[1] - y) < 17)) continue;
+      usedL.push([x, y]); shown.add(q.name); c.font = (gh ? '400 11px ' : '500 12px ') + ff; c.lineWidth = 3.6; c.lineJoin = 'round'; c.strokeStyle = rgb(k.land, .9); c.strokeText(q.name, x + 8, y - 9);
+      c.fillStyle = rgb(gh ? (KISO ? mix(k.ghost, k.light ? k.ghost : [40, 88, 140], .6) : k.ghost) : k.ink, .9); c.fillText(q.name, x + 8, y - 9);
     }
     if (follow) {
       const x = sx(follow.x), y = sy(follow.y), ph = (performance.now() / 1600) % 1, K = kindOf(follow.r);
@@ -712,12 +721,11 @@
       const d = Math.hypot(sx(t.x) - px, sy(t.y) - py);
       if (d < best) { best = d; hit = t; }
     }
-    if (hit) { startFollow(hit); return; }
      
-    if (view.z / baseZ < 3 || !window.railBoard) return;
     let bs = null, bd = 16;
-    for (const q of stationList) { if (mode !== 'overlay' && q.ghost) continue; const d = Math.hypot(sx(q.lon * COS) - px, sy(q.lat) - py); if (d < bd) { bd = d; bs = q; } }
-    if (bs) window.railBoard.open(bs.name, { ghost: bs.ghost, fly: false });
+    if (view.z / baseZ >= 3 && window.railBoard) for (const q of stationList) { if (!stationOn(q, view.z / baseZ)) continue; const d = Math.hypot(sx(q.lon * COS) - px, sy(q.lat) - py); if (d < bd) { bd = d; bs = q; } }
+    if (hit && !(bs && bd + 5 < best)) startFollow(hit);
+    else if (bs) window.railBoard.open(bs.name, { ghost: bs.ghost, fly: false });
   }
   function startFollow(t) { setTimeout(() => emit('follow'), 0); follow = t; away = false; last = { id: t.id, name: t.r.name }; $('hint').style.opacity = 0; lastHud = 0; win = 0; winAuto = !!window.RailScenery; }
   function setSpeed(v) { speed = v; emit('speed'); for (const [id, x] of [['sp1', 1], ['sp60', 60], ['sp600', 600]]) $(id).setAttribute('aria-pressed', String(x === v)); }
@@ -808,6 +816,9 @@
     }
     return [...m.values()];
   })();
+   
+  const byId = new Map(routes.map(r => [r.id, r]));
+  function stationOn(q, zr) { return q.routes.some(i => { const r = byId.get(i); return routeOn(r) && (!r.K.city || zr > 14); }); }
   window.rail = {
     setTime(hhmm, date) { const d = date ? new Date(date + 'T00:00:00+09:00') : new Date(Date.now() + 9 * 3600e3); const base = date ? d.getTime() : Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 9 * 3600e3; simNow = base + hm(hhmm) * 1000; offset = simNow - Date.now(); emit('time'); },
     now() { simNow = Date.now(); offset = 0; setSpeed(1); emit('time'); },

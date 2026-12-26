@@ -43,7 +43,7 @@
   function data(R) {
     let s = '';
     if (V.era === '50') {    
-      const w = near(R); if (w) { const av = j => w.v.reduce((n, q) => n + q[j], 0) / w.v.length, f = n => n < 1 ? '1人未満' : `${Math.round(n).toLocaleString('en-US')}人`; s = `この前後${Math.round(w.half)}kmの線路ぎわに住む人(500m四方の平均):2020年 ${f(av(1))}、2050年の推計 ${f(av(2))}`; }
+      const w = near(R); if (w) { const av = j => w.v.reduce((n, q) => n + q[j], 0) / w.v.length, f = n => n < 1 ? '1人未満' : `${Math.round(n).toLocaleString('en-US')}\u2060人`; s = `この前後${Math.round(w.half)}kmの線路ぎわに住む人(500m四方の平均):2020年 ${f(av(1))}、2050年の推計 ${f(av(2))}`; }
     } else { const p = S.people(R.t, R.win); if (p) s = p[0] ? `${WIN[R.win]}の窓の線路ぎわ、500m四方に住む人:${p[0].toLocaleString('en-US')}人(2020年)` : `${WIN[R.win]}の窓の線路ぎわ、500m四方には、人が住んでいません(2020年)`; }
     const el = $('dataPop'); if (el.textContent !== s) el.textContent = s;
   }

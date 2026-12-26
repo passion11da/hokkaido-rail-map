@@ -15,10 +15,10 @@
   const NOTE = {
     now: '国のデータで、この窓の先、線路から50m〜5kmにある土地です。',
     76: '1976年度の土地利用データで、同じ窓を描き直しています。道は、当時のデータがないので描いていません。線路と地形、木の種類は、いまのデータです。',
-    50: '窓の景色は、いまのままです。国の推計で、この先の沿線に住む人の数を見られます。いまの傾向が続いた場合の数で、町の将来を決めるものではありません。',
+    hito: '窓の景色は、いまのままです。2030年からは国の推計で、いまの傾向が続いた場合の数です。町の将来を決めるものではありません。',
   };
   function era(e) { V.era = e; for (const b of D.querySelectorAll('[data-era]')) b.setAttribute('aria-pressed', b.dataset.era === e); note(); }
-  function note() { $('popBox').hidden = V.era !== '50'; $('kisetsuSeg').hidden = V.era === '50'; gk = ''; $('dataNote').textContent = (snowOff && rail.season === 'natsu' ? '雪で土地が見えないので、夏の窓にしました。' : '') + NOTE[V.era]; kisetsu(); }
+  function note() { const p = V.era === 'hito'; $('popBox').hidden = !p; $('kisetsuSeg').hidden = p; $('labelBtn').parentElement.hidden = p; D.classList.toggle('hito', p); gk = ''; $('dataNote').textContent = (snowOff && rail.season === 'natsu' ? '雪で土地が見えないので、夏の窓にしました。' : '') + NOTE[V.era]; kisetsu(); }
   for (const b of D.querySelectorAll('[data-era]')) b.onclick = () => { if (b.dataset.era !== 'now' && !rail.season && (rail.sceneMonth === 12 || rail.sceneMonth <= 3)) { snowOff = true; rail.setSeason('natsu'); } era(b.dataset.era); };
    
   const kisetsu = () => { for (const b of D.querySelectorAll('[data-kisetsu]')) b.setAttribute('aria-pressed', b.dataset.kisetsu === (rail.season || '')); };
@@ -42,12 +42,20 @@
   A.addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (!b) return; const s = rail.secTo(+b.dataset.d); rail.leap(Math.max(.1, s - 12), +b.dataset.w); A.scrollTop = 0; tick(); });
   function data(R) {
     let s = '';
-    if (V.era === '50') {    
-      const w = near(R); if (w) { const av = j => w.v.reduce((n, q) => n + q[j], 0) / w.v.length, f = n => n < 1 ? '1人未満' : `${Math.round(n).toLocaleString('en-US')}\u2060人`; s = `この前後${Math.round(w.half)}kmの線路ぎわに住む人(500m四方の平均):2020年 ${f(av(1))}、2050年の推計 ${f(av(2))}`; }
-    } else { const p = S.people(R.t, R.win); if (p) s = p[0] ? `${WIN[R.win]}の窓の線路ぎわ、500m四方に住む人:${p[0].toLocaleString('en-US')}人(2020年)` : `${WIN[R.win]}の窓の線路ぎわ、500m四方には、人が住んでいません(2020年)`; }
+    if (V.era === 'hito') {    
+      const w = near(R); if (w) s = `前後${Math.round(w.half)}kmの線路ぎわに住む人(500m四方の平均)`;
+    } else { const p = S.people(R.t, R.win); if (p != null) s = p ? `${WIN[R.win]}の窓の線路ぎわ、500m四方に住む人:${p.toLocaleString('en-US')}人(2020年)` : `${WIN[R.win]}の窓の線路ぎわ、500m四方には、人が住んでいません(2020年)`; }
     const el = $('dataPop'); if (el.textContent !== s) el.textContent = s;
   }
    
+  const YR = P.sotoYears, J20 = YR.indexOf(2020) + 1; let year = YR.indexOf(2005) + 1;
+  $('popYears').innerHTML = YR.map((y, i) => `<button data-y="${i + 1}"${y > 2020 ? ' class="est"' : ''}><b></b><i></i><span>${i ? '<u>20</u>' + String(y).slice(2) : y}</span></button>`).join('');
+  $('popYears').onclick = e => { const b = e.target.closest('button'); if (b) { year = +b.dataset.y; gk = ''; tick(); } };
+  function bars(v) {
+    const av = YR.map((y, i) => v.reduce((n, q) => n + q[i + 1], 0) / v.length), m = Math.max(1, ...av);
+    [...$('popYears').children].forEach((b, i) => { const n = av[i] < 1 ? (av[i] ? '1未満' : '0') : Math.round(av[i]).toLocaleString('en-US'); b.children[0].textContent = n; b.children[1].style.height = Math.max(1, av[i] / m * 34) + 'px'; b.setAttribute('aria-pressed', i + 1 === year); b.setAttribute('aria-label', `${YR[i]}年${YR[i] > 2020 ? 'の推計' : ''} ${n}人`); });
+    $('popKey').textContent = YR[year - 1] + '年' + (YR[year - 1] > 2020 ? 'の推計' : ''); $('popKey20').hidden = year === J20;
+  }
   let gk = '';
   function near(R) {
     const a = S.peopleLine(R.t); if (!a) return null;
@@ -56,19 +64,19 @@
   }
   function graph(R) {
     const N = near(R); if (!N) return;
-    const t = R.t, cv = $('popLine'), w = cv.clientWidth, h = cv.clientHeight, { L, total, d, lo, hi, v } = N, k = `${t.id}|${d.toFixed(1)}|${w}|${getComputedStyle(cv).color}`;
+    const t = R.t, cv = $('popLine'), w = cv.clientWidth, h = cv.clientHeight, { L, total, d, lo, hi, v } = N, k = `${t.id}|${year}|${d.toFixed(1)}|${w}|${getComputedStyle(cv).color}`;
     if (!w || k === gk) return; gk = k;
-    const dpr = Math.min(2, devicePixelRatio || 1); cv.width = w * dpr; cv.height = h * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
-    const st = getComputedStyle(cv), ink = st.color, T = 16, B = h - 18, back = t.dir === 1, X = km => { const u = (km - lo) / (hi - lo); return (back ? 1 - u : u) * w; }, m = Math.max(20, ...v.map(q => Math.max(q[1], q[2]))), Y = n => B - n / m * (B - T);
+    const dpr = Math.min(2, devicePixelRatio || 1); cv.width = w * dpr; cv.height = h * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h); bars(v);
+    const st = getComputedStyle(cv), ink = st.color, T = 16, B = h - 18, back = t.dir === 1, X = km => { const u = (km - lo) / (hi - lo); return (back ? 1 - u : u) * w; }, m = Math.max(20, ...v.map(q => Math.max(q[year], q[J20]))), Y = n => B - n / m * (B - T);
     const path = j => { g.beginPath(); v.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](X(q[0]), Y(q[j]))); };
-    path(1); g.lineTo(X(v[v.length - 1][0]), B); g.lineTo(X(v[0][0]), B); g.closePath(); g.fillStyle = ink; g.globalAlpha = .26; g.fill(); g.globalAlpha = 1;
-    path(2); g.strokeStyle = '#e8963a'; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
-    g.font = '11px ' + st.fontFamily; g.fillStyle = ink; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(`${Math.round(m).toLocaleString('en-US')}人`, 0, 7);
+    path(year); g.lineTo(X(v[v.length - 1][0]), B); g.lineTo(X(v[0][0]), B); g.closePath(); g.fillStyle = ink; g.globalAlpha = .26; g.fill(); g.globalAlpha = 1;
+    path(J20); g.strokeStyle = '#e8963a'; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+    g.font = '11px ' + st.fontFamily; g.fillStyle = ink; g.textBaseline = 'middle'; { const r = X(d) < 70; g.textAlign = r ? 'right' : 'left'; g.fillText(`${Math.round(m).toLocaleString('en-US')}人`, r ? w : 0, 7); g.textAlign = 'left'; }
     g.globalAlpha = .4; g.fillRect(0, B, w, 1); g.globalAlpha = 1; g.fillStyle = ink; { const x = X(d); g.fillRect(x - .5, T - 2, 1, B - T + 2); g.beginPath(); g.moveTo(x - 5, T - 8); g.lineTo(x + 5, T - 8); g.lineTo(x, T - 1); g.fill(); }
     const names = t.r.stops.map(q => [X(q.d * total / L), q.name]).filter(q => q[0] >= 0 && q[0] <= w).sort((p, q) => p[0] - q[0]); let end = -9;    
     for (const [x, n] of names) { const z = g.measureText(n).width, x0 = Math.max(0, Math.min(w - z, x - z / 2)); if (x0 < end + 10) continue; g.fillText(n, x0, h - 7); g.fillRect(x, B - 3, 1, 5); end = x0 + z; }
   }
-  function tick() { const R = rail.riding(); if (!open || !R) return; if (R.t.r.kind === 'subway') { show(open); return; } if (open === 'ahead') ahead(R); else { data(R); if (V.era === '50') graph(R); } }
+  function tick() { const R = rail.riding(); if (!open || !R) return; if (R.t.r.kind === 'subway') { show(open); return; } if (open === 'ahead') ahead(R); else { data(R); if (V.era === 'hito') graph(R); } }
   setInterval(() => {
     const R = rail.riding(), sub = !R || R.t.r.kind === 'subway'; $('aheadBtn').hidden = $('dataBtn').hidden = sub; if (sub && R && open) show(open);
     if (!R && open) show(open); tick();

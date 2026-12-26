@@ -46,6 +46,7 @@
 #board .b-view small { position: absolute; left: 8px; top: 6px; font-size: 11px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 #board .b-view[hidden] { display: none; }
 #board .b-info:empty { display: none; }
+#board .b-jin { margin: 10px 2px 0; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--ink); } #board .b-jin[hidden] { display: none; } #board .b-jin b { font-weight: 700; } #board .b-jin svg { display: block; width: 100%; height: auto; margin-top: 4px; overflow: visible; } #board .b-jin text { font: 500 11.5px var(--body); fill: var(--ink); font-variant-numeric: tabular-nums; } #board .b-jin small { display: block; font-size: 11.5px; line-height: 1.5; color: var(--ink-soft); }
 #board .b-info small { display: block; font-size: 11.5px; color: var(--ink-soft); }
 #board .b-era { margin: 9px 2px 4px; font-size: 12px; line-height: 1.5; color: var(--ink-soft); }
 #board ol { list-style: none; margin: 0; padding: 0; }
@@ -77,7 +78,7 @@
   const el = document.createElement('div');
   el.className = 'hud'; el.id = 'board'; el.hidden = true;
    
-  el.innerHTML = '<div class="card b-card" role="region" aria-label="駅の画面"><div class="b-sign"><div class="b-kana"></div><div class="b-name"></div><div class="b-band"><i class="l"></i><span class="b-roma"></span><i class="r"></i></div><div class="b-nb"><div class="b-prev"></div><div class="b-next"></div></div></div><button class="b-x" aria-label="駅の画面をとじる">とじる</button><div class="b-scroll" tabindex="0"><ol></ol><div class="b-era"></div><div class="b-view" hidden><canvas></canvas><small>ホームからの景色(データからの絵)</small><button>反対側</button></div><div class="b-info"></div></div><div class="b-foot"></div></div>';
+  el.innerHTML = '<div class="card b-card" role="region" aria-label="駅の画面"><div class="b-sign"><div class="b-kana"></div><div class="b-name"></div><div class="b-band"><i class="l"></i><span class="b-roma"></span><i class="r"></i></div><div class="b-nb"><div class="b-prev"></div><div class="b-next"></div></div></div><button class="b-x" aria-label="駅の画面をとじる">とじる</button><div class="b-scroll" tabindex="0"><ol></ol><div class="b-era"></div><div class="b-view" hidden><canvas></canvas><small>ホームからの景色(データからの絵)</small><button>反対側</button></div><div class="b-info"></div><div class="b-jin" hidden></div></div><div class="b-foot"></div></div>';
   stage.appendChild(el);
   const pin = document.createElement('div'); pin.className = 'b-pin'; pin.hidden = true; stage.appendChild(pin);
   const q = s => el.querySelector(s);
@@ -187,6 +188,9 @@
           : jitsu() ? `平日の公開されている時刻をもとに走らせていて、1日におよそ ${F.n} 本が止まります。`
           : `推定のダイヤで、1日におよそ ${F.n} 本が止まります${parts.length > 1 ? `(${parts.join('・')})` : ''}。`);    
       }
+      const r0 = window.RAIL_EKI_2011 && RAIL_EKI_2011[cur.name], r1 = window.RAIL_EKI_RIDERS && RAIL_EKI_RIDERS[cur.name], num = n => n.toLocaleString('en-US');
+      if (r1 && !cur.ghost) txt.push(`1日に乗り降りする人は、${r0 ? `2011年度がおよそ${num(r0)}人、` : ''}2024年度がおよそ${num(r1)}人です。`);
+      jinko(town);
       if (F.gone.length) txt.push(`2005年ごろは、ここから${F.gone.map(lineJa).join('・')}も出ていました。いまはありません。`);
     }
     if (lw.length) txt.push(`線路ぞいのまわりは、${lw.join('、')}${A.sea ? '。海のそばです' : ''}。`);
@@ -214,6 +218,15 @@
     const allGhost = rows.length ? rows.every(t => t.ghost) : cur.ghost;
     q('.b-era').textContent = allGhost ? 'ありし日のダイヤ(推定)。いまは列車は来ません。行き先は、なくなった区間の端までです'
       : jitsu() ? `${jitsu()}が公開している平日の時刻で走らせています。時刻の案内ではないので、間隔だけを出します` : '推定のダイヤです。実際の時刻とは違います';
+  }
+
+   
+  function jinko(town) {
+    const box = q('.b-jin'), J = window.RAIL_JINKO, v = J && town && J.t[town]; if (box.dataset.k === (town || '')) return; box.dataset.k = town || ''; box.hidden = !v; if (!v) return;
+    const W = 300, X = y => 12 + (y - 1975) / 50 * (W - 24), m = Math.max(...v), Y = n => 74 - n / m * 52, P = J.y.map((y, i) => [X(y), Y(v[i])]), num = n => n.toLocaleString('en-US'), at = i => `${P[i][0].toFixed(1)} ${P[i][1].toFixed(1)}`, last = v.length - 1, i05 = J.y.indexOf(2005);
+    const lab = i => { const e = i === 0 ? 'start' : i === last ? 'end' : 'middle'; return `<text x="${i === 0 ? 0 : i === last ? W : P[i][0]}" y="${P[i][1] - 7}" text-anchor="${e}">${num(v[i])}</text>`; };
+    box.innerHTML = `<b></b><svg viewBox="0 0 ${W} 92" role="img"><path d="M${P.map((_, i) => at(i)).join('L')}L${P[last][0]} 74L${P[0][0]} 74Z" fill="currentColor" opacity=".12"/><path d="M${at(0)}L${at(1)}" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/><path d="M${P.slice(1).map((_, i) => at(i + 1)).join('L')}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/>${P.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="currentColor"/>`).join('')}${[0, i05, last].map(lab).join('')}<path d="M0 74H${W}" stroke="currentColor" opacity=".35"/>${[0, i05, last].map(i => `<text x="${i === 0 ? 0 : i === last ? W : P[i][0]}" y="88" text-anchor="${i === 0 ? 'start' : i === last ? 'end' : 'middle'}">${J.y[i]}年</text>`).join('')}</svg><small>国勢調査の1975年と、1995年からの5年ごと。いまの${/市$/.test(town) ? '市' : /町$/.test(town) ? '町' : '村'}の範囲で数えています</small>`;
+    box.firstChild.textContent = `${town}に住む人の数`; box.querySelector('svg').setAttribute('aria-label', `${town}の人口。` + J.y.map((y, i) => `${y}年 ${num(v[i])}人`).join('、'));
   }
 
   const nextRide = () => R.timesAt(cur.name, 12).find(x => !x.arrive);

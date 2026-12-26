@@ -2003,7 +2003,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
   const PL = {};
   function peopleLine(t) {
     const id = t.r.id; if (PL[id]) return PL[id]; const sc = base(t.r), S = sc && sotoOf(id, sc); if (!S) return null;
-    const a = []; for (let i = 0; i < sc.n; i += 5) { const l = S.pop(i, 0), r = S.pop(i, 1); a.push([i * sc.step, (l[0] + r[0]) / 2, (l[1] + r[1]) / 2]); } return PL[id] = a;
+    const a = []; for (let i = 0; i < sc.n; i += 5) a.push([i * sc.step, ...S.line(i)]); return PL[id] = a;
   }
   window.RailScenery = { withView, ahead, compare, people, peopleLine, draw, words, calmWords, bestWindow, ribbon, ribbonColors, profile, summary, around, ready: r => !!base(r) };
 })();

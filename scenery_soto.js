@@ -5,15 +5,15 @@
   const P = window.RailSceneryParts, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const FONT = '"IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif';
   const box = {};
-  P.sotoView = { era: 'now', data: false };
+  P.sotoView = { era: 'now', data: false }; P.sotoYears = [1995, 2000, 2005, 2010, 2015, 2020, 2030, 2040, 2050];    
 
    
   const short = s => s.normalize('NFKC').replace(/^(社会医療|特定医療|医療|社会福祉|独立行政|公益財団|一般財団)法人(社団|財団)?(恩賜財団済生会支部)?/, '').replace(/^(.{2,}?)\1/, '$1');
   function unpack(o) {
     const n = o.n | 0, col = o.a.map(s => { let r = ''; const re = /(\D)(\d*)/g; let m; while ((m = re.exec(s))) r += m[1].repeat(m[2] ? +m[2] : 1); return r; });
     const a = new Array(n); for (let i = 0; i < n; i++) { let s = ''; for (let k = 0; k < 14; k++) s += col[k][i] || 'o'; a[i] = s; }
-    const m = o.p[0].length, at = (T, side, q) => T[side][clamp(q, 0, m - 1)] || 0;
-    return { n, land: a.join(''), pop: (i, side) => { const q = Math.round(i / 5); return [at(o.p, side, q), at(o.q, side, q)]; }, b: (o.b || []).map(x => [x[0], x[1], x[2], x[3], short(x[4])]) };
+    const m = o.p[0].length, q = i => clamp(Math.round(i / 5), 0, m - 1);
+    return { n, land: a.join(''), pop: (i, side) => o.p[side][q(i)] || 0, line: i => o.y.map(a => (a[q(i)] || 0) / 2), b: (o.b || []).map(x => [x[0], x[1], x[2], x[3], short(x[4])]) };
   }
   window.RAIL_SOTO = (id, o) => { try { box[id] = unpack(o); } catch (e) { box[id] = false; } };
   P.soto = id => {

@@ -253,6 +253,10 @@
   const kindOf = r => r.ghost && mode === 'year' ? (r.name.includes('急行') ? KIND.express : KIND.local) : r.K;
   let pinName = '';
   const labelOn = l => mode === 'year' ? (l.hist ? year >= l.b && year <= l.e : year >= l.b && year <= l.e) : l.ghost ? mode !== 'now' && (!l.hist || l.e < 2005) : true;
+   
+  const SEASONS = { haru: ['春', 4, 12], natsu: ['夏', 6, 20], aki: ['秋', 9, 18], fuyu: ['冬', 0, 24] }; let season = '';
+  const sceneNow = () => { if (!season) return simNow; const d = new Date(simNow + 9 * 3600e3); return Date.UTC(d.getUTCFullYear(), SEASONS[season][1], SEASONS[season][2]) - 9 * 3600e3 + (simNow + 9 * 3600e3) % 864e5; };
+  const sceneMonth = () => new Date(sceneNow() + 9 * 3600e3).getUTCMonth() + 1;
   let isDay = null, lastSky = { day: 0 }, win = 0, winAuto = false;
   const wcv = $('win'), wctx = wcv.getContext('2d');
 
@@ -480,7 +484,7 @@
     const nowReal = performance.now();
     if (nowReal - lastHud < 400) return; lastHud = nowReal;
     const era = mode === 'year';
-    $('date').textContent = era ? `${year}年ごろの、ある日 日本時間` : `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月${d.getUTCDate()}日(${'日月火水木金土'[d.getUTCDay()]}) 日本時間`;
+    $('date').textContent = era ? `${year}年ごろの、ある日 日本時間` : `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月${d.getUTCDate()}日(${'日月火水木金土'[d.getUTCDay()]}) 日本時間${season ? `・車窓は${SEASONS[season][0]}` : ''}`;
     const g = era ? 0 : trains.filter(t => t.r.ghost).length, n = trains.length - g;
     $('count').innerHTML = n + g === 0 ? '列車はみな眠っています' :
       (era ? `${year}年ごろなら <b>${n}</b> 本が走っています` : `いま <b>${n}</b> 本が走っています`) + (g ? `<span class="g"> + ありし日の列車 ${g} 本</span>` : '');
@@ -510,7 +514,7 @@
       if (rw && rh) {
         if (rc.width !== Math.round(rw * dpr) || rc.height !== Math.round(rh * dpr)) { rc.width = Math.round(rw * dpr); rc.height = Math.round(rh * dpr); }
         const g = rc.getContext('2d'), cs = getComputedStyle(f); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const S = RailScenery.withView(() => RailScenery.profile(g, rw, rh, t, { win, month: new Date(simNow + 9 * 3600e3).getUTCMonth() + 1, ink: cssRgb(cs.color), paper: cssRgb(cs.backgroundColor), at: t.dir ? 1 - t.d / r.len : t.d / r.len, font: cs.fontFamily }));
+        const S = RailScenery.withView(() => RailScenery.profile(g, rw, rh, t, { win, month: sceneMonth(), ink: cssRgb(cs.color), paper: cssRgb(cs.backgroundColor), at: t.dir ? 1 - t.d / r.len : t.d / r.len, font: cs.fontFamily }));
         $('fSum').textContent = S ? sumText(S, r) : '';
       }
     }
@@ -582,7 +586,7 @@
         const near = f.stopped ? tl[f.k] : (tl[f.k + 1] && Math.abs(tl[f.k + 1].d - (f.dir ? r.len - f.d : f.d)) < .12 ? tl[f.k + 1] : Math.abs(tl[f.k].d - (f.dir ? r.len - f.d : f.d)) < .12 ? tl[f.k] : null);
         const passing = win === 1 && speed <= 5 && !f.stopped ? passingTrains(f, heading) : null, tScene = performance.now();
         RailScenery.withView(() => RailScenery.draw(wctx, w, h, f, {
-          names: speed <= 5, passing, lite, day: lastSky.day, month: new Date(simNow + 9 * 3600e3).getUTCMonth() + 1, win, now: simNow, heading, lat: f.y, lon: f.x / COS,
+          names: speed <= 5, passing, lite, day: lastSky.day, month: sceneMonth(), win, now: sceneNow(), heading, lat: f.y, lon: f.x / COS,
           stop: near ? signStop(near, tl, f.dir ? r.len - near.d : near.d, r.ghost && mode !== 'year') : null,
         }));
          
@@ -719,7 +723,7 @@
      
     if (!busy && (touring ? performance.now() - lastTouch > 1500 : performance.now() - lastTouch > (tied() ? 3000 : 10000))) c.classList.add('folded');
   }, 500);
-  $('aboutBtn').onclick = () => { $('about').hidden = false; $('aboutClose').focus(); };
+  $('aboutBtn').onclick = () => { $('controls').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').setAttribute('aria-pressed', 'false'); $('about').hidden = false; $('about').querySelector('.sheet').scrollTop = 0; $('aboutClose').focus({ preventScroll: true }); };
   $('aboutClose').onclick = () => { $('about').hidden = true; };
   $('about').addEventListener('click', e => { if (e.target.id === 'about') $('about').hidden = true; });
   addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('about').hidden) $('about').hidden = true; else goAway(); } });    
@@ -740,6 +744,7 @@
   window.rail = {
     setTime(hhmm, date) { const d = date ? new Date(date + 'T00:00:00+09:00') : new Date(Date.now() + 9 * 3600e3); const base = date ? d.getTime() : Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 9 * 3600e3; simNow = base + hm(hhmm) * 1000; offset = simNow - Date.now(); emit('time'); },
     now() { simNow = Date.now(); offset = 0; setSpeed(1); emit('time'); },
+    setSeason(k) { season = SEASONS[k] ? k : ''; lastHud = 0; emit('time'); }, get season() { return season; }, get sceneMonth() { return sceneMonth(); },
     setSpeed, setMode, setYear, playYears, stopPlay, unfollow, setBig, wide, goAway, comeBack,
     setWin(n) { win = n ? 1 : 0; winAuto = false; lastHud = 0; },
      
@@ -821,7 +826,7 @@
       const heading = Math.atan2(B.x - A.x, B.y - A.y) * 180 / Math.PI, P = at(r, km, { x: 0, y: 0 });
       const t = { r, d: km, dir: 0, stopped: !(extra && extra.v), v: extra && extra.v || 0 };
       if (!RailScenery.ready(r)) return false;
-      RailScenery.draw(c, w, h, t, Object.assign({ lite: false, still: !(extra && extra.v), frame: extra ? undefined : 'none', day: lastSky.day, month: new Date(simNow + 9 * 3600e3).getUTCMonth() + 1, win: win ? 1 : 0, now: simNow, heading, lat: P.y, lon: P.x / COS, stop: stopName ? { name: stopName, d: km } : null }, extra || {}));
+      RailScenery.draw(c, w, h, t, Object.assign({ lite: false, still: !(extra && extra.v), frame: extra ? undefined : 'none', day: lastSky.day, month: sceneMonth(), win: win ? 1 : 0, now: sceneNow(), heading, lat: P.y, lon: P.x / COS, stop: stopName ? { name: stopName, d: km } : null }, extra || {}));
       return true;
     },
     bestSide(routeId) { const r = routes.find(x => x.id === routeId); return r && window.RailScenery ? RailScenery.bestWindow({ r, dir: 0 }) : 0; },
@@ -880,7 +885,7 @@
   try {
     let km = 0, pts = 0, perDay = 0; for (const r of routes) { km += r.len; pts += Math.floor(r.len / .1) + 1; perDay += r.runs[0].deps.length + r.runs[1].deps.length; }
     const man = n => n >= 1e4 ? '約' + Math.round(n / 1e4).toLocaleString('ja-JP') + '万' : Math.round(n).toLocaleString('ja-JP');
-    $('aboutScale').textContent = `作り込みの量:この画面には、${routes.length} の系統(いまの列車と、ありし日の列車)と、1日あたり ${perDay.toLocaleString('ja-JP')} 本ぶんのダイヤが入っています。車窓と線路の横顔は、全系統の線路に沿って 100m ごと(延べ ${Math.round(km / 100) * 100 >= 1000 ? '約' + (Math.round(km / 100) * 100).toLocaleString('ja-JP') : Math.round(km)} km、約${(pts / 1e4).toFixed(1)}万地点)に、左右の土地利用 14 か所と標高 17 か所を国のメッシュデータから拾って作りました(値にして${man(pts * 31)}個)。人の手で1つずつ描いたものではなく、プログラムと AI(Claude)で組み立てています。`;
+    $('aboutScale').textContent = `作り込みの量:この画面には、${routes.length} の系統(いまの列車と、ありし日の列車。地下鉄も含む)と、1日あたり ${perDay.toLocaleString('ja-JP')} 本ぶんのダイヤが入っています。車窓と線路の横顔は、全系統の線路に沿って 100m ごと(延べ ${Math.round(km / 100) * 100 >= 1000 ? '約' + (Math.round(km / 100) * 100).toLocaleString('ja-JP') : Math.round(km)} km、約${(pts / 1e4).toFixed(1)}万地点)に、左右の土地利用 14 か所と標高 17 か所を国のメッシュデータから拾って作りました(値にして${man(pts * 31)}個)。人の手で1つずつ描いたものではなく、プログラムと AI(Claude)で組み立てています。`;
   } catch (e) { fail('about', e); }
   addEventListener('resize', resize); resize(); view.z = baseZ; view.cy = 43.48;
   requestAnimationFrame(frame);

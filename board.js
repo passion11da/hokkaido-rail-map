@@ -59,6 +59,7 @@
 #board .b-w { flex: none; font: 500 12.5px/1 var(--body); color: var(--ink-soft); }
 #board li.here .b-w, #board li.soon .b-w { color: var(--lamp); font-weight: 700; }
 #board .b-none { padding: 12px 6px; font-size: 13px; line-height: 1.7; color: var(--ink-soft); border-top: 1.5px solid var(--line); }
+#board .b-noon { display: block; width: 100%; margin: 4px 0 8px; padding: 10px; font-size: 13px; font-weight: 700; color: var(--lamp); }
 #board .b-foot { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 #board .b-foot button { padding: 8px 11px; font-size: 12.5px; }
 #board .b-foot button.b-ride { background: var(--lamp); color: var(--on-lamp, var(--pressed-ink)); font-weight: 700; flex: 1; }
@@ -206,8 +207,18 @@
       const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
       V.hidden = !R.sceneAt(cur.nb.route, cur.nb.km, g, w, h, cur.side, null);
     } else V.hidden = true;
+    noon(rows);
     const allGhost = rows.length ? rows.every(t => t.ghost) : cur.ghost;
     q('.b-era').textContent = allGhost ? 'ありし日のダイヤ(推定)。いまは列車は来ません。行き先は、なくなった区間の端までです' : '推定のダイヤです。実際の時刻とは違います';
+  }
+
+  const nextRide = () => R.timesAt(cur.name, 12).find(x => !x.arrive);
+   
+  function noon(rows) {
+    const old = q('.b-noon'), far = !(rows.length && rows[0].city) && (!rows.length || rows[0].wait > 5400), t = far && R.timesAt(cur.name, 60).filter(x => !x.arrive && x.sec > 9.5 * 3600 && x.sec < 16 * 3600).sort((a, b) => Math.abs(a.sec - 13 * 3600) - Math.abs(b.sec - 13 * 3600))[0];
+    if (!t) { if (old) old.remove(); }
+    else { const b = old || document.createElement('button'), at = hhmm(t.sec - 540); b.className = 'b-noon'; b.textContent = `時計を${at}にして、日中の列車を見る`; b.onclick = safe(() => R.setTime(at)); if (!old) q('ol').after(b); }
+    const rb = q('.b-ride'), n = nextRide(), city = rows.length && rows[0].city; if (rb) { const s = n && !city ? `${hhmm(n.sec)}の列車に乗る` : 'この駅から列車に乗る'; if (rb.textContent !== s) rb.textContent = s; }
   }
 
   function movePin() {
@@ -229,6 +240,16 @@
     z('.b-band').classList.toggle('no-l', !nb.prev); z('.b-band').classList.toggle('no-r', !nb.next);
     return nb;
   }
+   
+  function fitSign() {
+    const x = q('.b-x').getBoundingClientRect(), S = q('.b-sign').getBoundingClientRect(); if (!x.width) return;
+    for (const c of ['.b-kana', '.b-name']) {
+      const d = q(c); d.style.fontSize = d.style.letterSpacing = d.style.paddingInline = d.style.whiteSpace = ''; const b = d.getBoundingClientRect(); if (!b.height || b.top > x.bottom || !d.textContent) continue;
+      const room = S.width - 2 * (S.right - x.left + 8), g = document.createRange(); g.selectNodeContents(d); d.style.whiteSpace = 'nowrap';
+      let w = g.getBoundingClientRect().width; if (w > room) { d.style.letterSpacing = '.02em'; w = g.getBoundingClientRect().width; }
+      if (w > room) { const f = Math.floor(parseFloat(getComputedStyle(d).fontSize) * room / w * 10) / 10; d.style.fontSize = Math.max(15, f) + 'px'; if (f < 15) { d.style.whiteSpace = ''; d.style.paddingInline = (S.width - room) / 2 + 'px'; } }    
+    }
+  }
   function open(name, opt) {
     opt = opt || {};
     const all = R.stations.filter(s => s.name === name); if (!all.length) return false;
@@ -240,10 +261,10 @@
     const foot = q('.b-foot'); foot.textContent = '';
     const btn = (label, act, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.onclick = safe(act); foot.appendChild(b); };
     const D = window.railDiagram, lid = D && D.lineOfStation ? D.lineOfStation(s.name) : null;
-    btn('この駅から列車に乗る', () => { const n = R.timesAt(cur.name, 12).find(x => !x.arrive); if (n) ride(n); }, 'b-ride');
+    btn('この駅から列車に乗る', () => { const n = nextRide(); if (n) ride(n); }, 'b-ride');
     if (lid) btn('この駅の路線図', () => D.open(lid, { station: s.name }));
     if (opt.fly !== false || !was) R.flyTo(s.lon, s.lat, 7);
-    hiddenByFollow = false; el.hidden = false; pin.hidden = false; q('.b-scroll').scrollTop = 0; place(); render(); requestAnimationFrame(safe(() => { if (cur) place(); }));
+    hiddenByFollow = false; el.hidden = false; pin.hidden = false; q('.b-scroll').scrollTop = 0; fitSign(); place(); render(); requestAnimationFrame(safe(() => { if (cur) place(); }));
     if (!was) requestAnimationFrame(movePin);
     try { history.replaceState(null, '', location.pathname + location.search + '#eki=' + encodeURIComponent(s.name)); } catch (_) {   }
     return true;

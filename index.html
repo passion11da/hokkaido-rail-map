@@ -161,6 +161,9 @@ span.km:empty { display: none; }
 #about h3 { font: 700 13px/1.3 var(--body); color: var(--lamp); margin: 20px 0 6px; }
 #about p, #about li { font-size: 13.5px; line-height: 1.8; color: var(--notice-ink); margin: 0 0 6px; overflow-wrap: anywhere; }
 #about ul { margin: 0; padding-left: 1.2em; }
+#about .lead { font-size: 15.5px; line-height: 1.85; color: var(--ink); }
+#about summary { cursor: pointer; font: 700 13px/1.3 var(--body); color: var(--lamp); padding: 12px 0; } #about details p { margin-top: 0; }
+#about .end { position: sticky; bottom: -24px; margin: 14px -26px -24px; padding: 12px 26px 16px; background: var(--sheet); border-top: 1px solid var(--line); }
 #about a { color: var(--ghost); }
 
 
@@ -169,7 +172,7 @@ span.km:empty { display: none; }
   #time { font-size: 32px; }
   #menuBtn { display: block; background: var(--panel); box-shadow: var(--shadow-card); padding: 11px 16px; font-weight: 700; }
   #dock { display: none; width: min(340px, calc(100vw - 32px)); max-width: none; }
-  #controls.open #dock { display: flex; }
+  #controls.open #dock { display: flex; background: var(--sheet); }
   #controls { z-index: 6; }
   #follow { width: calc(100% - 32px); padding: 12px 13px 12px; }
   #follow h2 { font-size: 18px; }
@@ -283,12 +286,15 @@ button.sw:hover, :root[data-kata] button.sw[aria-pressed]:hover { border-color: 
 #follow .pane p { margin: 0 0 6px; } #follow .pane p:empty { display: none; } #follow .pane .src { margin: 6px 0 0; font-size: 11.5px; color: var(--ink-soft); }
 #follow .pane .row { margin-top: 0; } #follow .pane .row button { padding: 5px 0; background: none; font-size: 12.5px; }
 #follow .pane .seg { margin-bottom: 8px; } #follow .pane .seg button { flex: 1; padding: 8px 4px; font-size: 12.5px; white-space: nowrap; min-height: 36px; }
-#follow .pane .cmp { display: flex; flex-wrap: wrap; gap: 0 16px; } #follow .pane .cmp b { font-weight: 700; }
+#follow .pane .cmp { display: flex; flex-wrap: wrap; gap: 0 16px; } #follow .pane .cmp b { font-weight: 700; } #follow .pane .cmp i { flex: 1 0 100%; font-style: normal; color: var(--ink-soft); }
 #follow .pane ol { list-style: none; margin: 0; padding: 0; } #follow .pane li + li { border-top: 1px solid var(--line); }
 #follow .pane li button { display: grid; grid-template-columns: 5.2em minmax(0, 1fr) auto; gap: 8px; align-items: baseline; width: 100%; padding: 8px 2px; background: none; border: 0; border-radius: 0; text-align: left; color: var(--ink); font-size: 12.5px; line-height: 1.45; }
 #follow .pane li button:hover b { text-decoration: underline; } #follow .pane li .m { font-variant-numeric: tabular-nums; } #follow .pane li small { display: block; font-size: 11.5px; color: var(--ink-soft); font-weight: 400; } #follow .pane li .w { color: var(--ink-soft); white-space: nowrap; }
 #follow.pane #rib, #follow.pane #bar, #follow.pane .ends, #follow.pane .sum, #follow.pane .row.sub button:not(#aheadBtn):not(#dataBtn) { display: none; }
 #follow.big { grid-template-rows: auto auto 1fr auto; } #follow.big .f-view { grid-row: 1 / 5; } #follow.big .pane { grid-column: 1; grid-row: 2; } #follow.big .row.main { grid-row: 3; } #follow.big .row.sub { grid-row: 4; } #follow.big .pane .row, #follow.big .pane .seg { grid-area: auto; }
+@media (min-width: 641px) { #follow.big.pane .f-view { padding-top: 38px; } }
+@media (min-width: 641px) and (min-height: 521px) { #follow.big.pane #win { height: clamp(180px, calc(100vh - 392px), 620px); } }   
+#follow .pane { padding-bottom: 20px; -webkit-mask-image: linear-gradient(#000 calc(100% - 20px), transparent); mask-image: linear-gradient(#000 calc(100% - 20px), transparent); }      
 @media (min-width: 641px) and (max-height: 860px) { #follow.pane:not(.big) .kind, #follow.pane:not(.big) .dir, #follow.pane:not(.big) .next { display: none; } #follow.pane:not(.big) #win { height: max(120px, calc(100vh - 640px)); } #follow:not(.big) .pane { max-height: 190px; } }
 @media (max-width: 640px) { #follow .pane { max-height: 21vh; } #follow.pane .dir, #follow.pane .next, #follow.pane .kind { display: none; } #follow .pane li button { min-height: 44px; } }
 
@@ -327,7 +333,7 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
 
 @media (max-height: 520px) {
   #menuBtn { display: block; background: var(--panel); box-shadow: var(--shadow-card); padding: 11px 16px; font-weight: 700; }
-  #dock { display: none; } #controls.open #dock { display: flex; } #controls { z-index: 6; }
+  #dock { display: none; } #controls.open #dock { display: flex; background: var(--sheet); } #controls { z-index: 6; }
   :root[data-kata] #time { font-size: 32px; margin-top: 2px; }
   :root[data-kata] #clock { width: 190px; }
   #follow, #follow.big { width: auto; right: var(--gutter-r); display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); grid-template-rows: 1fr auto auto; column-gap: 16px; padding: 10px 14px; }
@@ -407,12 +413,13 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
     <div class="pane" id="aheadPane" hidden></div>
     <div class="pane" id="dataPane" hidden>
       <div class="seg" role="group" aria-label="いつの窓か"><button data-era="76" aria-pressed="false">1976年の土地</button><button data-era="now" aria-pressed="true">いま</button><button data-era="50" aria-pressed="false">2050年の人口</button></div>
-      <p id="dataNote"></p>
+      <div class="seg" role="group" aria-label="窓の外の季節"><button data-kisetsu="" aria-pressed="true">今日</button><button data-kisetsu="haru" aria-pressed="false">春</button><button data-kisetsu="natsu" aria-pressed="false">夏</button><button data-kisetsu="aki" aria-pressed="false">秋</button><button data-kisetsu="fuyu" aria-pressed="false">冬</button></div>
       <p id="dataPop"></p>
+      <p id="dataNote"></p>
       <div class="row"><button id="labelBtn" class="sw" aria-pressed="true">土地の名を窓に書く</button></div>
       <p class="src">出典:国土数値情報(土地利用細分メッシュ 1976・2021年度、500mメッシュ別将来推計人口)。木や家の形は想像です。</p>
     </div>
-    <div class="row sub"><button id="ekiBtn" hidden></button><button id="aheadBtn" class="sw" hidden aria-pressed="false">この先の見どころ</button><button id="dataBtn" class="sw" hidden aria-pressed="false">データで見る</button><button id="guideBtn" class="sw" aria-pressed="true">山や名所の名前</button><button id="frameBtn" class="sw" aria-pressed="true">窓枠</button></div>
+    <div class="row sub"><button id="ekiBtn" hidden></button><button id="aheadBtn" class="sw" hidden aria-pressed="false">この先の見どころ</button><button id="dataBtn" class="sw" hidden aria-pressed="false">時代と季節</button><button id="guideBtn" class="sw" aria-pressed="true">山や名所の名前</button><button id="frameBtn" class="sw" aria-pressed="true">窓枠</button></div>
     <button id="unfollowBtn" title="この列車を降りる(乗ったまま地図を見るには、地図を動かすか Esc)">降りる</button>
   </div>
 
@@ -422,14 +429,19 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
   <div class="hud" id="tourBar"></div>
   <div class="hud" id="searchBox"></div>
   <div class="hud" id="lineMap"></div>
-  <div class="hud" id="hint">光を押すと、その列車を追いかけます</div>
+  <div class="hud" id="hint">青い光は、いまはない線の列車です。光を押すと乗れます</div>
 
   <div class="hud" id="notice"><strong>推定表示</strong>おおよその本数と速さから作ったダイヤで走らせています。実際の列車の位置や運行とは違います。運行情報ではありません。</div>
 
   <div id="about" hidden>
     <div class="sheet" role="dialog" aria-labelledby="aboutTitle">
       <h2 id="aboutTitle">この地図について</h2>
-      <p>北海道のどこを列車が走っているかを、ぼんやり眺めるための地図です。光の位置はすべて推定で、実際の運行とは違います。遅れや運休は映りません。鉄道会社とは関係のない、個人の習作です。</p>
+      <p class="lead">なくなった鉄道に、もう一度乗れる地図です。</p>
+      <p>北海道の在来線は、2005年ごろから今までに約478km短くなり、21の市町村から駅がなくなりました。その線路を地図に戻し、おおよその本数で列車を走らせています。駅を開いて列車を待ち、乗って、窓の外を見られます。同じ窓を、1976年の土地や2050年の人口でも見くらべられます。</p>
+      <p>鉄道がなくなった町の資料館や学校で使うことを考えて作りました。まだ残る線の沿線を見くらべることも、いま走っている列車を、ただ眺めることもできます。</p>
+      <p>光の位置はすべて推定で、実際の運行とは違います。遅れや運休は映りません。鉄道会社とは関係のない、個人の作品です。</p>
+      <h3>展示や授業で使うとき</h3>
+      <p>駅を1つ選んで、その駅に来る列車を映しておけます。置き方は <a href="okikata.html">置き方の説明</a> にあります。</p>
       <h3>列車の走らせ方</h3>
       <p>系統ごとに「1日に何本、どのくらいの時間で、どの駅に止まるか」を、公開されている記述(ウィキペディア日本語版の路線・列車の記事、報道)で確かめられる範囲で確かめ、そこから作ったダイヤで走らせています。確かめられなかった値は推定です。発車の時刻は、ほとんどが等間隔に近い推定です。JR北海道の時刻表のデータは取り込んでいません。函館市電だけは、函館市企業局が公開している GTFS-JP(時刻表のオープンデータ)から、1日の本数・始発と最終・所要時間を使っています(発車の時刻そのものは使わず推定です。時刻の案内ではありません)。</p>
       <p>青い光と点線は、いまは線路がなくなった区間を、なくなる前のころのおおよその本数で走る「ありし日の列車」です。なくなった区間だけを走らせています(日高本線の列車は苫小牧まで、江差線には函館まで直通する列車がありましたが、区間の端の駅までにしています)。「2005年ごろ」を選ぶと、2005年ごろの線路だけの地図になり、その時代の列車が走ります(本数は、いまの値や廃止前のころの値をそのまま使った近似です)。</p>
@@ -450,13 +462,13 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
         <li>次の駅の乗降客数:「国土数値情報(駅別乗降客数データ)2025年版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-S12-2024.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-S12-2024.html</a> の2024年度の値を加工して作成</li>
         <li>陸の形と、駅のある市町村:「国土数値情報(行政区域データ)2025年版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html</a> を加工して作成</li>
       </ul>
+      <details><summary>車窓の描き方と、想像で描いているもの</summary>
       <p>車窓は写真ではありません。線路に沿って100mごとに、左右の土地の使われ方(森・田・畑・まち・水。50m〜5km先)と山の高さ(32km先まで)を拾い、列車の窓の高さから真横を見た遠近法で描いた絵です。窓に何が見えるかは、近くの森や家と遠くの山の、見上げる角度を比べて決めています(線路ぎわが深い森なら山は隠れ、家が建てこんでいれば軒のあいだからだけ見えます)。6.5kmより遠くの山は、線路の2kmごとの点から方角2度ごとに見渡した稜線です(地球の丸みも入れています)。家の軒数は、まわりの建物用地の割合と人口集中地区から決めた目安です。踏切・並んで走る道・上をまたぐ道は、国の道路データの位置と幅で描いています(踏切の設備と、走る車・待つ車は想像です。踏切かどうかは、高架でない道が線路と交わることからの推定です)。国有林の中では、区画ごとの樹種と林齢で木を描き、ほかの森は、まわり4kmの国有林に多い木で描いています。山の名前は、位置と標高から計算して、窓から見えるはずのものだけに付けています(天気や木の葉で隠れることは考えていません)。名前は、見えているあいだ出ています(手前の山にかくれるかどうかは計算していますが、手前の建物や木にかくれることは考えていません)。大きな建物と橋(さっぽろテレビ塔・JRタワー・エスコンフィールド・白鳥大橋)は、位置と高さを公開の資料で確かめて、本当に見える向きと大きさで描いています(形は簡単にしています)。左下の川・湖・海・名所の名前と一言は、手で書いた表です。車窓の案内は、ボタンで消せます。すれ違う列車は、同じ時刻に走っているはずの列車の位置の計算から出しています(複線の区間の、右の窓だけ。編成の長さと色は想像です)。山の形と方角、海の見える側、森や畑の続く長さは実際の土地に対応しますが、木や家の1つ1つは想像で置いています。トンネルと橋は標高と川から推定したものです。遠くの高い山は、高さを強めて描いています(300mまでの丘はそのまま、1,000m以上は1.5倍)。空の明るさと色、太陽と月の位置、月の満ち欠け、ものの影の向きと長さは、その日時とその場所から計算しています(地図の昼と夜は時計で切り替えているので、夏の朝や冬の夕方は、車窓と地図で明るさが違うことがあります)。空もよう(晴れやうす曇り)と雲とその影、降る雪や舞う落ち葉、波、畑の作物、雪の積もり方、線路わきの草花や柵、シカやキツネや鳥などの生きものは想像で置いたもので、その日の天気や、その場所に実際にあるものではありません(雪は冬の時間帯のおよそ半分に降らせています。生きものは、その土地と季節と時刻に見られる種類を、まれに置いています)。窓枠も、実在の車両の写しではない想像の絵で、「窓枠を外す」で消せます。ありし日の列車の車窓も、いまの土地利用で描いています。</p>
-      <p>「データで見る」の「1976年の土地」は、1976年度の土地利用で同じ窓を描き直したものです。山の高さはいまのデータを使い、道・踏切・学校・空港は当時のデータがないので描いていません。「2050年の人口」は、国の推計で人口が減る割合だけ、家の数を減らした絵です。どの家がなくなるかは想像で、土地の使われ方はいまのままにしています。学校・役場・病院は、線路から400mまでにあるものを、国のデータの位置に描いています(建物の形と階数は想像です。学校は2023年、役場は2022年、病院は2020年の時点なので、いまはないものがあるかもしれません)。</p>
+      <p>「時代と季節」の「1976年の土地」は、1976年度の土地利用で同じ窓を描き直したものです。山の高さはいまのデータを使い、道・踏切・学校・空港は当時のデータがないので描いていません。「2050年の人口」は、国の推計で人口が減る割合だけ、家の数を減らした絵です。どの家がなくなるかは想像で、土地の使われ方はいまのままにしています。学校・役場・病院は、線路から400mまでにあるものを、国のデータの位置に描いています(建物の形と階数は想像です。学校は2023年、役場は2022年、病院は2020年の時点なので、いまはないものがあるかもしれません)。</p>
+      </details>
       <p id="aboutScale"></p>
       <p>加工の中身:北海道の部分を取り出し、線を間引き、駅を線路に結びつけています。国が作成したものではありません。位置には誤差があります。</p>
-      <h3>展示や授業で使うとき</h3>
-      <p>駅を1つ選んで、その駅に来る列車を映しておけます。置き方は <a href="okikata.html">置き方の説明</a> にあります。</p>
-      <div class="row" style="margin-top:14px"><button id="aboutClose">閉じる</button></div>
+      <div class="row end"><button id="aboutClose">閉じる</button></div>
     </div>
   </div>
 </div>

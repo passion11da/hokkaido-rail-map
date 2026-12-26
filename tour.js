@@ -539,7 +539,7 @@ html.lm-open #stage > #tourBar { display: flex !important; }
     async function applyHash() {
       const o = readHash(); if (!o) return false;
       if (o.shizuka) shizuka = o.shizuka !== '0';
-      const keys = ['t', 'mode', 'year', 'follow', 'big', 'speed'];
+      const keys = ['t', 'mode', 'year', 'follow', 'big', 'speed', 'kisetsu'];
       const sceneKey = ['a', 'b', 'c'].includes(o.scene) ? o.scene : o.a ? 'a' : o.b ? 'b' : o.c ? 'c' : '';
       const wantTour = o.tour === '1' || o.tour === true || !!o.omakase;
       if (!keys.some(k => k in o) && !sceneKey && !wantTour) return false;
@@ -555,6 +555,7 @@ html.lm-open #stage > #tourBar { display: flex !important; }
         const id = o.follow, t = trainOf(x => x.r.id === id || x.id === id);
         if (!(t && R.followId(t.id))) R.followId(id);
       }
+      if (typeof o.kisetsu === 'string' && R.setSeason) R.setSeason(o.kisetsu);
       if (o.big === '1' || o.big === '0') R.setBig(o.big === '1');
       if (sceneKey) { scene(sceneKey); return true; }
       if (wantTour) { toggleTour(); return true; }
@@ -574,7 +575,7 @@ html.lm-open #stage > #tourBar { display: flex !important; }
     applyHash().then(used => {
       if (used) return;
        
-      setTimeout(safe(() => { if (!active && !tourOn && !R.state.follow && !capText) say('光を押すと、その列車を追いかけます', 'hint', SEC.hint); }), 1200);
+      setTimeout(safe(() => { if (!active && !tourOn && !R.state.follow && !capText) say('青い光は、いまはない線の列車です。光を押すと乗れます', 'hint', SEC.hint); }), 1200);
     }).catch(() => {});
   }
 })();

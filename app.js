@@ -557,7 +557,7 @@
     }
     const bar = $('bar'); let h = '';
     for (const st of r.stops) h += `<i style="left:${(t.dir ? 1 - st.d / r.len : st.d / r.len) * 100}%"></i>`;
-    h += `<b style="left:${(t.dir ? 1 - t.d / r.len : t.d / r.len) * 100}%"></b>`;
+    h += `<b style="left:${(t.dir ? 1 - t.d / r.len : t.d / r.len) * 100}%">${trainMark(r)}</b>`;
     bar.innerHTML = h;
     if (window.RailScenery) {
       setCalm($('fScene'), `進む向きの${win ? '右' : '左'}の窓 ・ ${RailScenery.withView(() => RailScenery.calmWords(t, win, speed))}`);
@@ -576,6 +576,22 @@
     if (eb) { eb.hidden = !(en && window.railBoard); if (en && eb.dataset.n !== en) { eb.dataset.n = en; eb.dataset.g = r.ghost && !era ? '1' : ''; eb.textContent = `${en}駅を見る`; } }
      
     { const k = f.offsetHeight - wcv.offsetHeight; if (k > 0 && Math.abs(k - (f._kata || 0)) > 1) { f._kata = k; f.style.setProperty('--kata', k + 'px'); } }
+  }
+
+  
+
+  const markCache = new Map();
+  function trainMark(r) {
+    let s = markCache.get(r.id); if (s) return s;
+    const k = r.kind, tram = k === 'tram', shin = k === 'shinkansen', W = tram ? 30 : shin ? 54 : 46, elec = tram || shin || k === 'subway' || !!(window.railSound && railSound.electric && railSound.electric(r)), pan = elec && k !== 'subway';
+    const body = shin ? `M1 15V7.6Q1 6 2.6 6H36Q46 6.4 52.6 12.6Q53.6 15 51 15Z` : k === 'express' ? `M1 15V7.4Q1 6 2.4 6H37.5Q40 6 41.6 8.4L44.6 13Q45.2 15 43.4 15Z` : `M1 15V7.4Q1 6 2.4 6H${W - 3.4}Q${W - 2} 6 ${W - 1.7} 7.4L${W - 1} 11.4V14.2Q${W - 1} 15 ${W - 1.8} 15Z`;
+    const door = tram ? [6, 20] : shin ? [5, 33] : k === 'express' ? [5, 33] : [5, 20.5, 36], win = [], end = shin ? 38 : k === 'express' ? 37 : W - 6;
+    for (let x = 3; x + 2.6 <= end; x += 3.7) if (!door.some(d => x + 2.8 > d && x < d + 3)) win.push(x);
+    const bogie = tram ? [9, 21] : [8.5, W - (shin ? 15 : 9.5)], wheel = bogie.flatMap(x => tram ? [x - 1.8, x + 1.8] : [x - 2.6, x + 2.6]);
+    const cab = shin ? 'M41.5 8.4H44.6Q46.4 9.2 47.6 10.2H41.5Z' : k === 'express' ? 'M38.4 7.8H39.6L41.8 11H38.4Z' : `M${W - 4} 7.8H${W - 2.6}L${W - 2} 11H${W - 4}Z`;
+    const roof = pan ? `<path d="M${tram ? 12 : 11} 6L${tram ? 16 : 15.4} 3.6L${tram ? 12.6 : 11.6} 1.2M${tram ? 9.4 : 8.4} 1.1h6.6" fill="none" stroke="currentColor" stroke-width="1"/>` : '';
+    s = `<svg viewBox="0 0 ${W} 18" aria-hidden="true"><path class="e" d="${body}"/>${roof}<path d="${body}" fill="currentColor"/><g fill="currentColor">${wheel.map(x => `<circle cx="${x}" cy="15.9" r="1.7"/>`).join('')}</g><g class="w">${win.map(x => `<rect x="${x.toFixed(1)}" y="7.9" width="2.8" height="3.1" rx=".4"/>`).join('')}${door.map(d => `<path d="M${d} 7.9h2.6v6.3h-2.6zM${d + .5} 8.4v5.8h1.6v-5.8z" fill-rule="evenodd"/>`).join('')}<path d="${cab}"/></g></svg>`;
+    markCache.set(r.id, s); return s;
   }
 
    

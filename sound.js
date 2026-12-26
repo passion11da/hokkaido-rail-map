@@ -182,5 +182,5 @@
   if (b) { b.hidden = false; b.setAttribute('aria-pressed', 'false'); b.onclick = () => setOn(!on); }
    
   if (on) { on = false; const go = () => { removeEventListener('pointerdown', go); removeEventListener('keydown', go); setOn(true); }; addEventListener('pointerdown', go); addEventListener('keydown', go); }
-  window.railSound = { set: setOn, get on() { return on; }, get joints() { return joints; }, tap() { if (!ctx) return null; const d = ctx.createMediaStreamDestination(); N.master.connect(d); return d.stream; } };    
+  window.railSound = { electric: isElectric, set: setOn, get on() { return on; }, get joints() { return joints; }, tap() { if (!ctx) return null; const d = ctx.createMediaStreamDestination(); N.master.connect(d); return d.stream; } };    
 })();

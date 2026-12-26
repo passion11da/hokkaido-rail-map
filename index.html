@@ -131,11 +131,12 @@ span.km:empty { display: none; }
 #follow .next { font-size: 12.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 #rib { position: static; display: block; width: 100%; height: 46px; margin-top: 10px; border-radius: 3px; cursor: default; touch-action: auto; color: var(--ink); }
 #follow .sum { font-size: 12px; color: var(--ink-soft); margin-top: 4px; min-height: 1.5em; font-variant-numeric: tabular-nums; }
-#bar { position: relative; height: 16px; margin: 0 0 2px; }
-#bar::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px; border-radius: 1px; background: var(--line); }
-#bar i { position: absolute; top: 5px; width: 2px; height: 6px; border-radius: 1px; background: var(--ink-soft); opacity: .7; }
-#bar b { position: absolute; top: 2px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 0 3px var(--panel); }
-#follow.is-ghost #bar b { background: var(--ghost); }
+#bar { position: relative; height: 24px; margin: 0 0 2px; }
+#bar::before { content: ""; position: absolute; left: 0; right: 0; top: 17px; height: 2px; border-radius: 1px; background: var(--line); }
+#bar i { position: absolute; top: 15px; width: 2px; height: 6px; border-radius: 1px; background: var(--ink-soft); opacity: .7; }
+#bar b { position: absolute; top: 0; height: 18px; transform: translateX(-50%); color: var(--lamp); }   
+#bar b svg { display: block; height: 18px; width: auto; overflow: visible; } #bar b .w { fill: var(--panel); } #bar b .e { fill: none; stroke: var(--panel); stroke-width: 3; stroke-linejoin: round; }
+#follow.is-ghost #bar b { color: var(--ghost); }
 #follow .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-soft); }
 #win { position: static; display: block; width: 100%; height: 236px; margin-top: 12px; border-radius: 12px; cursor: default; touch-action: auto; }
 #follow .scene { transition: opacity .45s ease; margin-top: 7px; font-size: 12.5px; color: var(--ink-soft); min-height: 1.6em; }

@@ -18,10 +18,10 @@
   const sotoOf = (id, sc) => { const S = P.soto ? P.soto(id) : null; return S && S.n === sc.n ? S : null; };
    
   function get(route) {
-    const sc = base(route), e = eraNow(); if (!sc || e === 'now') return sc;
+    const sc = base(route), e = eraNow(); if (!sc || e !== '76') return sc;    
     const key = e + route.id; if (ERAS[key]) return ERAS[key];
     const S = sotoOf(route.id, sc); if (!S) return sc;
-    const v = Object.create(sc); v.far7 = null; v.gentle = null; v.now = sc; if (e === '76') v.land = S.land; else v.ratio = S.ratio;
+    const v = Object.create(sc); v.far7 = null; v.gentle = null; v.now = sc; v.land = S.land;
     return ERAS[key] = v;
   }
    
@@ -517,7 +517,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
   const forestAt = (sc, i, side) => { const l = k => sc.land[nI(sc, i) * 14 + side * 7 + k]; return l(0) !== 'w' ? 0 : l(1) === 'w' ? 2 : 1; };
   const townAt = (sc, i, side, XD) => {
     let b = 0, n = 0; for (let a = -4; a <= 4; a += 2) for (let k = 0; k < 3; k++) { n++; const l = sc.land[nI(sc, i + a) * 14 + side * 7 + k]; if (l === 'b') b++; else if (l === 'r') b += .5; }
-    return Math.min(.92, .1 + .6 * b / n + (XD && XD.did(nI(sc, i)) ? .24 : 0)) * (sc.ratio ? sc.ratio(nI(sc, i), side) : 1);
+    return Math.min(.92, .1 + .6 * b / n + (XD && XD.did(nI(sc, i)) ? .24 : 0));
   };
   const cutAt = (sc, i) => { i = nI(sc, i); const f = sc.flag[i]; if (f === 't' || f === 'b' || f === 'v') return 0; const D = sc.elev[i * 17] - sc.rail[i]; return D < 4 ? 0 : Math.min(2.8, 1 + (D - 4) * .16 + 1.1 * hash(i >> 2, 1420)); };    
    
@@ -1450,7 +1450,6 @@ const TILE_MIN = { paddy: 30, wood: 22 };
           let cnt = cls === 'w' ? [16, 24, 26, 0][k] : cls === 'b' ? [2, 4, 5, 6][k] : (cls === 'f' || cls === 'p' || cls === 'g' || cls === 'G') ? 3 : 0;
            
           if (ub && ub !== 'L') cnt = ub === 'H' ? [1, 3, 3, 4][k] : ub === 'D' ? [4, 6, 8, 9][k] : ub === 'F' ? 1 + (hash(i, k + 1950) < .5 ? 1 : 0) : ub === 'P' ? 1 : ub === 'K' ? [6, 8, 8, 0][k] : 0;
-          if (cls === 'b' && sc.ratio && ub !== 'K') cnt *= sc.ratio(ci(i), side);    
           const pubs = cls === 'b' || k <= 2 ? pubAt(i, k, dN, dF) : null; if (pubs && ub === 'P') cnt = 0;    
            
           const rows = P.grove && cls === 'w' && k <= (o.lite ? 1 : 2) ? 'w' : (!o.lite || k <= 1) && cls === 'b' && (!ub || ub === 'L') ? 'b' : '';
@@ -1999,5 +1998,11 @@ const TILE_MIN = { paddy: 30, wood: 22 };
   }
    
   function people(t, win) { const sc = base(t.r), S = sc && sotoOf(t.r.id, sc); return S ? S.pop(clamp(Math.round(t.d / sc.step), 0, sc.n - 1), (win === 0) !== (t.dir === 1) ? 0 : 1) : null; }
-  window.RailScenery = { withView, ahead, compare, people, draw, words, calmWords, bestWindow, ribbon, ribbonColors, profile, summary, around, ready: r => !!base(r) };
+   
+  const PL = {};
+  function peopleLine(t) {
+    const id = t.r.id; if (PL[id]) return PL[id]; const sc = base(t.r), S = sc && sotoOf(id, sc); if (!S) return null;
+    const a = []; for (let i = 0; i < sc.n; i += 5) { const l = S.pop(i, 0), r = S.pop(i, 1); a.push([i * sc.step, (l[0] + r[0]) / 2, (l[1] + r[1]) / 2]); } return PL[id] = a;
+  }
+  window.RailScenery = { withView, ahead, compare, people, peopleLine, draw, words, calmWords, bestWindow, ribbon, ribbonColors, profile, summary, around, ready: r => !!base(r) };
 })();

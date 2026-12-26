@@ -575,7 +575,7 @@ html.lm-open #stage > #tourBar { display: flex !important; }
     applyHash().then(used => {
       if (used) return;
        
-      setTimeout(safe(() => { if (!active && !tourOn && !R.state.follow && !capText) say('青い光は、いまはない線の列車です。光を押すと乗れます', 'hint', SEC.hint); }), 1200);
+      setTimeout(safe(() => { if (!active && !tourOn && !R.state.follow && !capText) say('動く光が列車です。押すと乗れます(青は、いまはない線)', 'hint', SEC.hint); }), 1200);
     }).catch(() => {});
   }
 })();

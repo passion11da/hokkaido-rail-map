@@ -252,6 +252,7 @@ span.km:empty { display: none; }
 
 #clock::before { content: ""; position: absolute; z-index: -1; inset: -40px -70px -34px -40px; pointer-events: none; background: radial-gradient(closest-side, var(--sea) 25%, transparent); opacity: 0; transition: opacity .5s; }
 html.near #clock::before { opacity: .82; }
+@media (max-width: 640px) { #clock::before { inset: -40px -120px -30px -30px; background: linear-gradient(var(--sea) 72%, transparent); } html.near #clock::before { opacity: .9; } }
 
 #unfollowBtn { position: absolute; top: 12px; right: 12px; padding: 9px 14px; font-weight: 700; }
 #follow .f-head h2 { padding-right: 76px; }
@@ -286,6 +287,7 @@ button.sw:hover, :root[data-kata] button.sw[aria-pressed]:hover { border-color: 
 #follow .pane p { margin: 0 0 6px; } #follow .pane p:empty { display: none; } #follow .pane .src { margin: 6px 0 0; font-size: 11.5px; color: var(--ink-soft); }
 #follow .pane .row { margin-top: 0; } #follow .pane .row button { padding: 5px 0; background: none; font-size: 12.5px; }
 #follow .pane .seg { margin-bottom: 8px; } #follow .pane .seg button { flex: 1; padding: 8px 4px; font-size: 12.5px; white-space: nowrap; min-height: 36px; }
+#popLine { position: static; cursor: default; touch-action: auto; display: block; width: 100%; height: 84px; color: var(--ink); font-family: var(--body); margin-bottom: 8px; } #follow .pane .key { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 0 0 2px; font-size: 11.5px; } .key i { width: 14px; height: 10px; background: currentColor; opacity: .3; } .key i.b { height: 2px; background: #e8963a; opacity: 1; margin-left: 8px; } 
 #follow .pane .cmp { display: flex; flex-wrap: wrap; gap: 0 16px; } #follow .pane .cmp b { font-weight: 700; } #follow .pane .cmp i { flex: 1 0 100%; font-style: normal; color: var(--ink-soft); }
 #follow .pane ol { list-style: none; margin: 0; padding: 0; } #follow .pane li + li { border-top: 1px solid var(--line); }
 #follow .pane li button { display: grid; grid-template-columns: 5.2em minmax(0, 1fr) auto; gap: 8px; align-items: baseline; width: 100%; padding: 8px 2px; background: none; border: 0; border-radius: 0; text-align: left; color: var(--ink); font-size: 12.5px; line-height: 1.45; }
@@ -413,10 +415,11 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
     <div class="pane" id="aheadPane" hidden></div>
     <div class="pane" id="dataPane" hidden>
       <div class="seg" role="group" aria-label="いつの窓か"><button data-era="76" aria-pressed="false">1976年の土地</button><button data-era="now" aria-pressed="true">いま</button><button data-era="50" aria-pressed="false">2050年の人口</button></div>
-      <div class="seg" role="group" aria-label="窓の外の季節"><button data-kisetsu="" aria-pressed="true">今日</button><button data-kisetsu="haru" aria-pressed="false">春</button><button data-kisetsu="natsu" aria-pressed="false">夏</button><button data-kisetsu="aki" aria-pressed="false">秋</button><button data-kisetsu="fuyu" aria-pressed="false">冬</button></div>
+      <div class="seg" role="group" id="kisetsuSeg" aria-label="窓の外の季節"><button data-kisetsu="" aria-pressed="true">今日</button><button data-kisetsu="haru" aria-pressed="false">春</button><button data-kisetsu="natsu" aria-pressed="false">夏</button><button data-kisetsu="aki" aria-pressed="false">秋</button><button data-kisetsu="fuyu" aria-pressed="false">冬</button></div>
       <p id="dataPop"></p>
+      <div id="popBox" hidden><p class="key"><i class="a"></i>2020年<i class="b"></i>2050年の推計(いまの傾向が続いた場合)</p><canvas id="popLine" role="img" aria-label="いまいる所の前後20kmの、沿線に住む人の数。2020年と、2050年の推計"></canvas></div>
       <p id="dataNote"></p>
-      <div class="row"><button id="labelBtn" class="sw" aria-pressed="true">土地の名を窓に書く</button></div>
+      <div class="row"><button id="labelBtn" class="sw" aria-pressed="true">土地の使われ方を窓に書く</button></div>
       <p class="src">出典:国土数値情報(土地利用細分メッシュ 1976・2021年度、500mメッシュ別将来推計人口)。木や家の形は想像です。</p>
     </div>
     <div class="row sub"><button id="ekiBtn" hidden></button><button id="aheadBtn" class="sw" hidden aria-pressed="false">この先の見どころ</button><button id="dataBtn" class="sw" hidden aria-pressed="false">時代と季節</button><button id="guideBtn" class="sw" aria-pressed="true">山や名所の名前</button><button id="frameBtn" class="sw" aria-pressed="true">窓枠</button></div>
@@ -429,30 +432,33 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
   <div class="hud" id="tourBar"></div>
   <div class="hud" id="searchBox"></div>
   <div class="hud" id="lineMap"></div>
-  <div class="hud" id="hint">青い光は、いまはない線の列車です。光を押すと乗れます</div>
+  <div class="hud" id="hint">動く光が列車です。押すと乗れます(青は、いまはない線)</div>
 
-  <div class="hud" id="notice"><strong>推定表示</strong>おおよその本数と速さから作ったダイヤで走らせています。実際の列車の位置や運行とは違います。運行情報ではありません。</div>
+  <div class="hud" id="notice"><strong>推定表示</strong>本数は実際に近く、発車の時刻はほとんどが推定です。実際の運行とは違います。運行情報ではありません。</div>
 
   <div id="about" hidden>
     <div class="sheet" role="dialog" aria-labelledby="aboutTitle">
       <h2 id="aboutTitle">この地図について</h2>
-      <p class="lead">なくなった鉄道に、もう一度乗れる地図です。</p>
-      <p>北海道の在来線は、2005年ごろから今までに約478km短くなり、21の市町村から駅がなくなりました。その線路を地図に戻し、おおよその本数で列車を走らせています。駅を開いて列車を待ち、乗って、窓の外を見られます。同じ窓を、1976年の土地や2050年の人口でも見くらべられます。</p>
-      <p>鉄道がなくなった町の資料館や学校で使うことを考えて作りました。まだ残る線の沿線を見くらべることも、いま走っている列車を、ただ眺めることもできます。</p>
-      <p>光の位置はすべて推定で、実際の運行とは違います。遅れや運休は映りません。鉄道会社とは関係のない、個人の作品です。</p>
+      <p class="lead">北海道の列車を地図で眺めて、選んで乗れるサイトです。</p>
+      <p>いまの新幹線・在来線・地下鉄・市電を、朝から夜までの1日を通して走らせています。列車や駅を選ぶと、その列車の窓から、沿線の景色を終点まで見られます。2005年ごろから今までになくなった約478kmの線路と、その駅にも列車が来ます。</p>
+      <p>もとは、眺めて休むために作った地図です。家のテレビやパソコンに映しておくほか、鉄道の資料館の展示や、学校で沿線の土地を調べるときにも使えるようにしました。</p>
+      <p>光の位置は、実際の運行とは違います(札幌の地下鉄と函館市電のほかは、発車の時刻も推定です)。遅れや運休は映りません。鉄道会社とは関係のない、個人の作品です。</p>
       <h3>展示や授業で使うとき</h3>
       <p>駅を1つ選んで、その駅に来る列車を映しておけます。置き方は <a href="okikata.html">置き方の説明</a> にあります。</p>
       <h3>列車の走らせ方</h3>
-      <p>系統ごとに「1日に何本、どのくらいの時間で、どの駅に止まるか」を、公開されている記述(ウィキペディア日本語版の路線・列車の記事、報道)で確かめられる範囲で確かめ、そこから作ったダイヤで走らせています。確かめられなかった値は推定です。発車の時刻は、ほとんどが等間隔に近い推定です。JR北海道の時刻表のデータは取り込んでいません。函館市電だけは、函館市企業局が公開している GTFS-JP(時刻表のオープンデータ)から、1日の本数・始発と最終・所要時間を使っています(発車の時刻そのものは使わず推定です。時刻の案内ではありません)。</p>
+      <p>札幌の地下鉄と函館市電は、札幌市交通局と函館市企業局が公開している平日の発車時刻で走らせています。途中の駅の時刻は平均です。函館市電の、車庫に出入りする短い便は入れていません。時刻の案内ではないので、画面には「およそ何分おき」とだけ出します。</p>
+      <p>JR北海道の普通と快速、道南いさりび鉄道は、時刻の公開データがないので、発車の時刻は推定です。1日の本数は、時刻表から区間ごとに数えた研究者の公開データ(2026年3月のダイヤ、平日)に合わせました。どの区間でも、実際との差は片道1本以内です。特急の本数、所要時間、停車駅は、公開されている記述(ウィキペディア日本語版の路線・列車の記事、報道)で確かめられる範囲で確かめ、残りは推定です。</p>
       <p>青い光と点線は、いまは線路がなくなった区間を、なくなる前のころのおおよその本数で走る「ありし日の列車」です。なくなった区間だけを走らせています(日高本線の列車は苫小牧まで、江差線には函館まで直通する列車がありましたが、区間の端の駅までにしています)。「2005年ごろ」を選ぶと、2005年ごろの線路だけの地図になり、その時代の列車が走ります(本数は、いまの値や廃止前のころの値をそのまま使った近似です)。</p>
       <h3>出典</h3>
       <ul>
         <li>線路と駅:「国土数値情報(鉄道データ)2024年度版・2005年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html</a> を加工して作成</li>
-        <li>本数・所要時間・停車駅の確かめ:ウィキペディア日本語版の各路線・列車の記事(数字と駅名だけを参照。<a href="https://ja.wikipedia.org/" target="_blank" rel="noopener">https://ja.wikipedia.org/</a>)。地下鉄の所要時間:札幌市「地下鉄乗車料金・定期料金・区数表等」(CC BY 4.0、<a href="https://ckan.pf-sapporo.jp/" target="_blank" rel="noopener">https://ckan.pf-sapporo.jp/</a>)</li>
+        <li>特急の本数・所要時間・停車駅の確かめ:ウィキペディア日本語版の各路線・列車の記事(数字と駅名だけを参照。<a href="https://ja.wikipedia.org/" target="_blank" rel="noopener">https://ja.wikipedia.org/</a>)。地下鉄の所要時間:札幌市「地下鉄乗車料金・定期料金・区数表等」(CC BY 4.0、<a href="https://ckan.pf-sapporo.jp/" target="_blank" rel="noopener">https://ckan.pf-sapporo.jp/</a>)</li>
+        <li>札幌市営地下鉄の発車時刻:札幌市「時刻表（地下鉄・市電）」(CC BY 4.0、<a href="https://ckan.pf-sapporo.jp/dataset/st_time" target="_blank" rel="noopener">https://ckan.pf-sapporo.jp/dataset/st_time</a>)の、2026年8月1日更新の時刻表を加工して使用</li>
+        <li>JR・いさりび鉄道・札幌市電の1日の本数:西澤明「全国鉄道運行本数データ」2026年版(CC BY 4.0、<a href="https://gtfs-gis.jp/railway_honsu/" target="_blank" rel="noopener">https://gtfs-gis.jp/railway_honsu/</a>)に合わせて割り振り</li>
         <li>駅のよみがな:ウィキペディア日本語版の各駅の記事(読みだけを参照)</li>
         <li>駅名の由来(一部の駅):ウィキペディア日本語版の市町村の記事を読んで、短く書き直したもの(諸説あるものは、そう書いています)</li>
-        <li>函館市電の本数・始発と最終・所要時間:函館市企業局「函館市電」GTFS-JP(2026年8月15日〜2027年8月14日)、公共交通オープンデータセンター <a href="https://ckan.odpt.org/dataset/hakodate_city_alllines" target="_blank" rel="noopener">https://ckan.odpt.org/dataset/hakodate_city_alllines</a> から取得し、加工して使用。原本の取得先:<a href="https://developer.odpt.org/" target="_blank" rel="noopener">https://developer.odpt.org/</a>。利用条件:GTFS-RU ライセンス(<a href="licenses/GTFS-RU-license-ODPT.pdf">写し</a>)。時刻の案内には使っていません</li>
-        <li>車窓の風景:「国土数値情報(土地利用細分メッシュデータ)2021年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-2021.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-2021.html</a> と「国土数値情報(標高・傾斜度5次メッシュデータ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-G04-d.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-G04-d.html</a> を加工して作成</li>
+        <li>函館市電の発車時刻・所要時間:函館市企業局「函館市電」GTFS-JP(2026年12月11日からの版)、公共交通オープンデータセンター <a href="https://ckan.odpt.org/dataset/hakodate_city_alllines" target="_blank" rel="noopener">https://ckan.odpt.org/dataset/hakodate_city_alllines</a> から取得し、加工して使用。原本の取得先:<a href="https://developer.odpt.org/" target="_blank" rel="noopener">https://developer.odpt.org/</a>。利用条件:GTFS-RU ライセンス(<a href="licenses/GTFS-RU-license-ODPT.pdf">写し</a>)。時刻の案内には使っていません</li>
+        <li>車窓の風景と、地図の土地の色・山の陰影:「国土数値情報(土地利用細分メッシュデータ)2021年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-2021.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-2021.html</a> と「国土数値情報(標高・傾斜度5次メッシュデータ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-G04-d.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-G04-d.html</a> を加工して作成</li>
         <li>車窓の道と森の木の種類:「国土数値情報(道路データ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N13-2024.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N13-2024.html</a>2024年度版、「国土数値情報(国有林野データ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A45.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A45.html</a>2019年度版 を加工して作成</li>
         <li>車窓の街並み・湖・空港:「国土数値情報(都市地域土地利用細分メッシュデータ)2021年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-u-2021.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-u-2021.html</a>、「国土数値情報(人口集中地区データ)2020年」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A16-2020.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A16-2020.html</a>、「国土数値情報(湖沼データ)」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html</a>、「国土数値情報(空港データ)2021年度版」(国土交通省)<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-C28-2021.html" target="_blank" rel="noopener">https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-C28-2021.html</a> を加工して作成</li>
         <li>車窓の案内の名前と一言、トンネルの名前と長さ:ウィキペディア日本語版の路線・駅・施設の記事を読んで、短く書き直したもの。塔や煙突の位置の確かめ:© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>。トンネルの位置は、並びの順と長さ、国の標高データからの推定です</li>
@@ -464,7 +470,7 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
       </ul>
       <details><summary>車窓の描き方と、想像で描いているもの</summary>
       <p>車窓は写真ではありません。線路に沿って100mごとに、左右の土地の使われ方(森・田・畑・まち・水。50m〜5km先)と山の高さ(32km先まで)を拾い、列車の窓の高さから真横を見た遠近法で描いた絵です。窓に何が見えるかは、近くの森や家と遠くの山の、見上げる角度を比べて決めています(線路ぎわが深い森なら山は隠れ、家が建てこんでいれば軒のあいだからだけ見えます)。6.5kmより遠くの山は、線路の2kmごとの点から方角2度ごとに見渡した稜線です(地球の丸みも入れています)。家の軒数は、まわりの建物用地の割合と人口集中地区から決めた目安です。踏切・並んで走る道・上をまたぐ道は、国の道路データの位置と幅で描いています(踏切の設備と、走る車・待つ車は想像です。踏切かどうかは、高架でない道が線路と交わることからの推定です)。国有林の中では、区画ごとの樹種と林齢で木を描き、ほかの森は、まわり4kmの国有林に多い木で描いています。山の名前は、位置と標高から計算して、窓から見えるはずのものだけに付けています(天気や木の葉で隠れることは考えていません)。名前は、見えているあいだ出ています(手前の山にかくれるかどうかは計算していますが、手前の建物や木にかくれることは考えていません)。大きな建物と橋(さっぽろテレビ塔・JRタワー・エスコンフィールド・白鳥大橋)は、位置と高さを公開の資料で確かめて、本当に見える向きと大きさで描いています(形は簡単にしています)。左下の川・湖・海・名所の名前と一言は、手で書いた表です。車窓の案内は、ボタンで消せます。すれ違う列車は、同じ時刻に走っているはずの列車の位置の計算から出しています(複線の区間の、右の窓だけ。編成の長さと色は想像です)。山の形と方角、海の見える側、森や畑の続く長さは実際の土地に対応しますが、木や家の1つ1つは想像で置いています。トンネルと橋は標高と川から推定したものです。遠くの高い山は、高さを強めて描いています(300mまでの丘はそのまま、1,000m以上は1.5倍)。空の明るさと色、太陽と月の位置、月の満ち欠け、ものの影の向きと長さは、その日時とその場所から計算しています(地図の昼と夜は時計で切り替えているので、夏の朝や冬の夕方は、車窓と地図で明るさが違うことがあります)。空もよう(晴れやうす曇り)と雲とその影、降る雪や舞う落ち葉、波、畑の作物、雪の積もり方、線路わきの草花や柵、シカやキツネや鳥などの生きものは想像で置いたもので、その日の天気や、その場所に実際にあるものではありません(雪は冬の時間帯のおよそ半分に降らせています。生きものは、その土地と季節と時刻に見られる種類を、まれに置いています)。窓枠も、実在の車両の写しではない想像の絵で、「窓枠を外す」で消せます。ありし日の列車の車窓も、いまの土地利用で描いています。</p>
-      <p>「時代と季節」の「1976年の土地」は、1976年度の土地利用で同じ窓を描き直したものです。山の高さはいまのデータを使い、道・踏切・学校・空港は当時のデータがないので描いていません。「2050年の人口」は、国の推計で人口が減る割合だけ、家の数を減らした絵です。どの家がなくなるかは想像で、土地の使われ方はいまのままにしています。学校・役場・病院は、線路から400mまでにあるものを、国のデータの位置に描いています(建物の形と階数は想像です。学校は2023年、役場は2022年、病院は2020年の時点なので、いまはないものがあるかもしれません)。</p>
+      <p>「時代と季節」の「1976年の土地」は、1976年度の土地利用で同じ窓を描き直したものです。山の高さはいまのデータを使い、道・踏切・学校・空港は当時のデータがないので描いていません。「2050年の人口」は、窓の絵を変えずに、国の推計(2020年の国勢調査をもとに、いまの傾向が続いた場合の数)を沿線のグラフで出します。町の将来を決めるものではありません。学校・役場・病院は、線路から400mまでにあるものを、国のデータの位置に描いています(建物の形と階数は想像です。学校は2023年、役場は2022年、病院は2020年の時点なので、いまはないものがあるかもしれません)。</p>
       </details>
       <p id="aboutScale"></p>
       <p>加工の中身:北海道の部分を取り出し、線を間引き、駅を線路に結びつけています。国が作成したものではありません。位置には誤差があります。</p>
@@ -475,6 +481,7 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
 
 <script src="data/hokkaido.js"></script>
 <script src="data/relief.js"></script>
+<script src="data/kiso.js"></script>
 <script src="data/towns.js"></script>
 <script src="data/yurai.js"></script>
 <script src="scenery_sky.js"></script>

@@ -13,11 +13,7 @@
     const n = o.n | 0, col = o.a.map(s => { let r = ''; const re = /(\D)(\d*)/g; let m; while ((m = re.exec(s))) r += m[1].repeat(m[2] ? +m[2] : 1); return r; });
     const a = new Array(n); for (let i = 0; i < n; i++) { let s = ''; for (let k = 0; k < 14; k++) s += col[k][i] || 'o'; a[i] = s; }
     const m = o.p[0].length, at = (T, side, q) => T[side][clamp(q, 0, m - 1)] || 0;
-    const ratio = (i, side) => {    
-      const q0 = Math.round(i / 5); let p = 0, q = 0; for (let d = -2; d <= 2; d++) { const w = 3 - Math.abs(d); p += w * at(o.p, side, q0 + d); q += w * at(o.q, side, q0 + d); }
-      return p > 0 ? Math.min(1.1, q / p) : 1;
-    };
-    return { n, land: a.join(''), pop: (i, side) => { const q = Math.round(i / 5); return [at(o.p, side, q), at(o.q, side, q)]; }, ratio, b: (o.b || []).map(x => [x[0], x[1], x[2], x[3], short(x[4])]) };
+    return { n, land: a.join(''), pop: (i, side) => { const q = Math.round(i / 5); return [at(o.p, side, q), at(o.q, side, q)]; }, b: (o.b || []).map(x => [x[0], x[1], x[2], x[3], short(x[4])]) };
   }
   window.RAIL_SOTO = (id, o) => { try { box[id] = unpack(o); } catch (e) { box[id] = false; } };
   P.soto = id => {
@@ -48,7 +44,8 @@
   };
    
   P.sotoEra = (c, W, H, gb, era) => {
-    const fs = Math.round(clamp(H * .058, 13, 19)), x = (gb ? gb.x + gb.w : W) - Math.max(12, W * .018), y = (gb ? gb.y + gb.h : H) - fs * .8, s = era === '76' ? '1976年の土地' : '2050年の人口(推計)';
+    if (era !== '76') return;
+    const fs = Math.round(clamp(H * .058, 13, 19)), x = (gb ? gb.x + gb.w : W) - Math.max(12, W * .018), y = (gb ? gb.y + gb.h : H) - fs * .8, s = '1976年の土地';
     c.save(); c.font = `600 ${fs}px ${FONT}`; c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(12,24,40,.66)'; c.lineWidth = fs * .26; c.strokeText(s, x, y); c.fillStyle = '#ffe08a'; c.fillText(s, x, y); c.restore();
   };
    

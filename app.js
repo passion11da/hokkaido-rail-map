@@ -63,12 +63,14 @@
     const runs = [0, 1].map(dir => {
       const st = dir ? stops.map(s => ({ name: s.name, d: len - s.d })).reverse() : stops;
       const tl = [{ name: st[0].name, d: st[0].d, arr: 0, dep: 60 }];
-      for (let i = 1; i < st.length; i++) {
+      const A = r.at && r.at[dir] && r.at[dir].length === st.length ? r.at[dir] : null;    
+      if (A) for (let i = 1; i < st.length; i++) { const e = i === st.length - 1, w = 60 + A[i]; tl.push({ name: st[i].name, d: st[i].d, arr: e ? w : w - dwell, dep: e ? w + 45 : w }); }
+      else for (let i = 1; i < st.length; i++) {
         const arr = tl[i - 1].dep + (st[i].d - st[i - 1].d) / spd * 3600 + K.pen;
         tl.push({ name: st[i].name, d: st[i].d, arr, dep: arr + (i < st.length - 1 ? dwell : 45) });
       }
       const pick = v => Array.isArray(v) ? v[dir] : v;    
-      const first = hm(pick(r.first) || '06:00'), last = hm(pick(r.last) || '21:30'), n = r.count, deps = [];
+      const first = hm(pick(r.first) || '06:00'), last = hm(pick(r.last) || '21:30'), n = pick(r.count), deps = [];
       const gap = n > 1 ? (last - first) / (n - 1) : 0;
       if (r.dep) for (const s of r.dep[dir] || []) deps.push(hm(s) - 60);    
       else for (let i = 0; i < n; i++) {
@@ -208,6 +210,44 @@
     if (d > .3) { g.globalAlpha = Math.min(1, (d - .3) * 1.6); g.drawImage(RELIEF.im, 0, 0, bw, bh); }    
     bakeKey = key; return bake;
   }
+  
+
+  const KISO = RELIEF && window.RAIL_KISO ? (() => {
+    const R = window.RAIL_KISO, has = new Set(R.tiles), ims = new Map(), o = { rev: 0, at: 0 }; let tm = 0, tick = 0;
+    const get = name => {
+      let e = ims.get(name);
+      if (!e) {
+        const im = new Image(); e = { im, ok: false, used: 0 }; ims.set(name, e); im.src = 'data/kiso/' + name + '.webp';
+        im.decode().then(() => { e.ok = true; if (!tm) tm = setTimeout(() => { tm = 0; o.rev++; }, 60); }).catch(() => {});    
+        if (ims.size > 90) { const old = [...ims].filter(([n]) => n[0] !== 'z').sort((a, b) => a[1].used - b[1].used).slice(0, 30); for (const [n] of old) ims.delete(n); }    
+      }
+      e.used = ++tick; return e.ok ? e.im : null;
+    };
+    const sets = day => [day < 1 && ['yoru', 1], day > 0 && ['hiru', day]].filter(Boolean);
+    o.ready = day => { const all = sets(day).map(([d]) => get('zen-' + d)); if (!all.every(Boolean)) return false; if (!o.at) { o.at = performance.now(); setTimeout(() => ['yoru', 'hiru'].forEach(d => get('zen-' + d)), 3000); } return true; };
+    o.fade = () => o.at ? Math.min(1, (performance.now() - o.at) / 700) : 0;
+     
+    o.draw = (c, k, day, M, a) => {
+      const px = v => Math.round(v * dpr) / dpr, X = lon => px(sx(lon * COS)), Y = lat => px(sy(lat)), x0 = X(R.lon0), y0 = Y(R.lat1), w = X(R.lon1) - x0, h = Y(R.lat0) - y0, z = view.z * dpr;
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = o.moving ? 'low' : 'high';
+      c.globalAlpha = a; c.fillStyle = rgb(k.sea); c.fillRect(x0, y0, w, h);
+      const near = Math.max(0, Math.min(1, (z - 460) / 160)), list = []; let miss = near < 1;
+      if (near > 0) {
+        const lon = x => ((x - W / 2) / view.z + view.cx) / COS, lat = y => view.cy - (y - H / 2) / view.z, ix = v => Math.floor((v - R.lon0) / R.dx), iy = v => Math.floor((R.lat1 - v) / R.dy);
+        for (let y = iy(lat(-M)); y <= iy(lat(H + M)); y++) for (let x = ix(lon(-M)); x <= ix(lon(W + M)); x++) {
+          const n = x + '-' + y; if (!has.has(n)) continue; const l = X(R.lon0 + x * R.dx), t = Y(R.lat1 - y * R.dy), q = [l, t, X(R.lon0 + (x + 1) * R.dx) - l, Y(R.lat1 - (y + 1) * R.dy) - t];
+          for (const [d, al] of sets(day)) { const im = get(d + '-' + n); if (im) list.push([d, al, im, q]); else miss = true; }
+        }
+      }
+      for (const [d, al] of sets(day)) {
+        if (miss) { c.globalAlpha = al * a; c.drawImage(get('zen-' + d), x0, y0, w, h); }    
+        c.globalAlpha = al * near * a; for (const e of list) if (e[0] === d) c.drawImage(e[2], ...e[3]);
+      }
+      const tw = 4 * day * (1 - day); if (tw > .02) { c.globalAlpha = a; c.fillStyle = `rgba(84,80,128,${.46 * tw})`; c.fillRect(x0, y0, w, h); }    
+      c.globalAlpha = 1;
+    };
+    return o;
+  })() : null;
   const sx = x => (x - view.cx) * view.z + W / 2, sy = y => (view.cy - y) * view.z + H / 2;
 
    
@@ -224,7 +264,7 @@
       sea: tri([9, 17, 27], [58, 70, 112], [196, 214, 220]),
       land: tri([21, 33, 46], [96, 92, 128], [243, 239, 229]),
       coast: tri([52, 74, 94], [128, 124, 160], [140, 164, 172]),
-      track: tri([96, 122, 145], [176, 172, 200], [98, 110, 118]),
+      track: tri(KISO ? [168, 190, 206] : [96, 122, 145], [176, 172, 200], [98, 110, 118]),
       ink: light ? [232, 236, 243] : [38, 50, 58],
       ghost: light ? KIND.ghost.color : KIND.ghost.dayColor,
     };
@@ -260,20 +300,26 @@
   let isDay = null, lastSky = { day: 0 }, win = 0, winAuto = false;
   const wcv = $('win'), wctx = wcv.getContext('2d');
 
-  let scr = null, scrKey = '', scrCx = 0, scrCy = 0, lastZ = 0;
+  let scr = null, scrKey = '', scrCx = 0, scrCy = 0, scrZ = 0, scrAt = 0, lastZ = 0;
   function landLayer(c, k, day, M) {
     c.fillStyle = rgb(k.sea); c.fillRect(-M, -M, W + 2 * M, H + 2 * M);
     c.beginPath();
     for (const r of coast) { strokeLine(r, 0, r.n - 1, c); c.closePath(); }
     c.fillStyle = rgb(k.land); c.fill();
     if (RELIEF && RELIEF.im.complete && RELIEF.im.naturalWidth) {
-      const bk = bakeRelief(k.land, day);
+      const on = KISO && KISO.ready(day), a = on ? KISO.fade() : 0;
       c.save(); c.clip();
+      if (a < 1) { const bk = bakeRelief(k.land, day);
       const x0 = sx(RELIEF.lon0 * COS), y0 = sy(RELIEF.lat1), rw = sx(RELIEF.lon1 * COS) - x0, rh = sy(RELIEF.lat0) - y0;
-      c.drawImage(bk, x0, y0, rw, rh);
+      c.drawImage(bk, x0, y0, rw, rh); }
+      if (a > 0) KISO.draw(c, k, day, M, a);
       c.restore();
     }
     c.lineWidth = 1; c.strokeStyle = rgb(k.coast, .75); c.stroke();
+    if (KISO && day > .3 && !(mode === 'year' && HIST)) {    
+      c.lineJoin = c.lineCap = 'round'; c.beginPath(); for (const t of tracks) if (t.kind === 'rail' && !t.gone && trackOn(t)) strokeLine(t, 0, t.n - 1, c);
+      c.lineWidth = Math.min(2.2, 1 + view.z / baseZ * .12) + 3; c.strokeStyle = rgb(k.land, .8 * Math.min(1, (day - .3) * 2) * KISO.fade()); c.stroke();
+    }
   }
   let glowUntil = 0;
   function draw(s) {
@@ -286,18 +332,21 @@
     if (isDay !== !k.light) { isDay = !k.light; root.classList.toggle('day', isDay); }
      
      
-    const ckey = view.z + '|' + cv.width + '|' + cv.height + '|' + k.sea.map(v => v >> 1) + '|' + k.land.map(v => v >> 1) + '|' + k.coast.map(v => v >> 1) + '|' + Math.round(day * 25);
-    const zsame = view.z === lastZ; lastZ = view.z;
-    if (RELIEF && zsame) {
-      const M = 48; let dx = (scrCx - view.cx) * view.z, dy = (view.cy - scrCy) * view.z;
-      if (scrKey !== ckey || Math.abs(dx) > M || Math.abs(dy) > M) {
+    const ckey = cv.width + '|' + cv.height + '|' + k.sea.map(v => v >> 1) + '|' + k.land.map(v => v >> 1) + '|' + k.coast.map(v => v >> 1) + '|' + Math.round(day * 25) + (KISO ? '|' + KISO.rev + '|' + Math.round(KISO.fade() * 12) + mode + year : '');
+    const zsame = view.z === lastZ, nowL = performance.now(); lastZ = view.z;
+    if (RELIEF) {
+       
+      const M = 48, f = view.z / (scrZ || view.z), mx = (W / 2 + M) * f - W / 2, my = (H / 2 + M) * f - H / 2; let dx = (scrCx - view.cx) * view.z, dy = (view.cy - scrCy) * view.z;
+      if (scrKey !== ckey || Math.abs(dx) > mx || Math.abs(dy) > my || (f !== 1 && (zsame || nowL - scrAt > 250))) {
         if (!scr) scr = document.createElement('canvas');
         const sw = Math.round((W + 2 * M) * dpr), sh = Math.round((H + 2 * M) * dpr);
         if (scr.width !== sw || scr.height !== sh) { scr.width = sw; scr.height = sh; }
-        const g = scr.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, M * dpr, M * dpr); landLayer(g, k, day, M);
-        scrKey = ckey; scrCx = view.cx; scrCy = view.cy; dx = dy = 0;
+        const g = scr.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, M * dpr, M * dpr); if (KISO) KISO.moving = !zsame; landLayer(g, k, day, M);
+        scrKey = ckey; scrCx = view.cx; scrCy = view.cy; scrZ = view.z; scrAt = nowL; dx = dy = 0;
       }
-      c.drawImage(scr, Math.round((dx - M) * dpr) / dpr, Math.round((dy - M) * dpr) / dpr, scr.width / dpr, scr.height / dpr);    
+      const q = view.z / scrZ;
+      if (q === 1) c.drawImage(scr, Math.round((dx - M) * dpr) / dpr, Math.round((dy - M) * dpr) / dpr, scr.width / dpr, scr.height / dpr);    
+      else c.drawImage(scr, W / 2 + dx - (W / 2 + M) * q, H / 2 + dy - (H / 2 + M) * q, scr.width / dpr * q, scr.height / dpr * q);
     } else landLayer(c, k, day, 0);
      
     const city = Math.max(0, Math.min(1, (zr - 2.2) / 2.5));
@@ -305,7 +354,7 @@
     const railW = Math.min(2.2, 1 + zr * .12);
     if (era && HIST) {    
       c.beginPath(); for (const t of htracks) if (t.kind === 'rail' && year >= t.b && year <= t.e) strokeLine(t);
-      c.lineWidth = railW; c.strokeStyle = rgb(k.track, .62 + .2 * day); c.stroke();
+      c.lineWidth = railW; c.strokeStyle = rgb(k.track, (KISO ? .78 : .62) + .2 * day); c.stroke();    
       if (city > 0) for (const kind of ['subway', 'tram']) {
         c.beginPath(); for (const t of htracks) if (t.kind === kind && year >= t.b && year <= t.e) strokeLine(t);
         c.lineWidth = 1.2; c.strokeStyle = rgb(mix(KIND[kind].color, KIND[kind].dayColor, day), (.4 + .3 * day) * city); c.stroke();
@@ -419,8 +468,8 @@
       c.beginPath(); c.arc(x, y, 1.8, 0, 6.3);
       c.fillStyle = gh ? rgb(k.ghost, .8) : rgb(k.ink, .75); c.fill();
       c.font = (gh ? '400 11px ' : '500 12px ') + ff;
-      c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = rgb(k.land, .7 * Math.max(day, .8)); c.strokeText(l.name, tx, ty);    
-      c.fillStyle = gh ? rgb(k.ghost, .85) : rgb(k.ink, .82);
+      c.lineWidth = KISO ? 3.6 : 3; c.lineJoin = 'round'; c.strokeStyle = rgb(k.land, KISO ? .9 : .7 * Math.max(day, .8)); c.strokeText(l.name, tx, ty);    
+      c.fillStyle = gh ? rgb(KISO ? mix(k.ghost, k.light ? k.ghost : [40, 88, 140], .6) : k.ghost, KISO ? .95 : .85) : rgb(k.ink, KISO ? .92 : .82);    
       c.fillText(l.name, tx, ty);
     }
     if (follow) {
@@ -804,7 +853,7 @@
       }
        
       const CITY = { 'subway-namboku': '南北線', 'subway-tozai': '東西線', 'subway-toho': '東豊線', 'sapporo-tram': '札幌市電', 'e-sapporo-tram': '札幌市電', 'hakodate-tram': '函館市電' };
-      for (const r of routes) if (!!r.ghost === !!ghost && (r.kind === 'subway' || r.kind === 'tram') && r.stops.some(x => x.name === name)) { const nm = CITY[r.id] || CITY[r.id.replace(/-\d+$/, '')]; if (nm && !near.includes(nm)) near.push(nm); }
+      for (const r of routes) if (!!r.ghost === !!ghost && (r.kind === 'subway' || r.kind === 'tram') && r.stops.some(x => x.name === name)) { const nm = CITY[r.id] || CITY[r.id.replace(/-(\d+|jieitai|nango7|sapporo)$/, '')]; if (nm && !near.includes(nm)) near.push(nm); }
       const lines = near.length ? near : line ? [line] : [];
       const byKind = {}; let n = 0, first = 1e9, last = -1;
       for (const r of routes) {

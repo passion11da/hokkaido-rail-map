@@ -136,6 +136,8 @@
     el.dataset.rows = String(room > 560 ? 5 : 3);
   }
 
+   
+  const jitsu = () => { const l = cur.facts && cur.facts.lines || []; return !l.length ? '' : l.every(x => x === '函館市電') ? '函館市企業局' : l.every(x => /^(南北線|東西線|東豊線)$/.test(x)) ? '札幌市交通局' : ''; };
   function render() {
     if (!cur) return;
     const st = R.state, following = !!st.follow && !st.away;    
@@ -144,7 +146,7 @@
     const maxRows = Number(el.dataset.rows) || 5; let rows = R.timesAt(cur.name, maxRows);
     
 
-    if (rows.length && rows.every(t => t.kind === 'tram' || t.kind === 'subway')) {
+    if (rows.length && rows.every(t => /^(市電|地下鉄)$/.test(kindOf(t)))) {
       const G = new Map(); for (const t of R.timesAt(cur.name, 200)) { if (t.arrive) continue; const k = t.kind + '|' + t.to; let g = G.get(k); if (!g) G.set(k, g = { t, w: [] }); if (t.wait <= 5400) g.w.push(t.wait); }
       rows = [...G.values()].slice(0, maxRows).map(g => Object.assign({}, g.t, { city: g.w.length > 1 ? `およそ ${Math.max(1, Math.round((g.w[g.w.length - 1] - g.w[0]) / (g.w.length - 1) / 60))}分おき` : 'いまは少ない時間です' }));
     }
@@ -182,6 +184,7 @@
       if (F.n) {
         const parts = KIND_ORDER.filter(k => F.byKind[k]).map(k => `${KIND[k] || '普通'} ${F.byKind[k]}`);
         txt.push(cur.ghost ? `ありし日は、1日におよそ ${F.n} 本の列車が止まりました(推定)。`
+          : jitsu() ? `平日の公開されている時刻をもとに走らせていて、1日におよそ ${F.n} 本が止まります。`
           : `推定のダイヤで、1日におよそ ${F.n} 本が止まります${parts.length > 1 ? `(${parts.join('・')})` : ''}。`);    
       }
       if (F.gone.length) txt.push(`2005年ごろは、ここから${F.gone.map(lineJa).join('・')}も出ていました。いまはありません。`);
@@ -209,7 +212,8 @@
     } else V.hidden = true;
     noon(rows);
     const allGhost = rows.length ? rows.every(t => t.ghost) : cur.ghost;
-    q('.b-era').textContent = allGhost ? 'ありし日のダイヤ(推定)。いまは列車は来ません。行き先は、なくなった区間の端までです' : '推定のダイヤです。実際の時刻とは違います';
+    q('.b-era').textContent = allGhost ? 'ありし日のダイヤ(推定)。いまは列車は来ません。行き先は、なくなった区間の端までです'
+      : jitsu() ? `${jitsu()}が公開している平日の時刻で走らせています。時刻の案内ではないので、間隔だけを出します` : '推定のダイヤです。実際の時刻とは違います';
   }
 
   const nextRide = () => R.timesAt(cur.name, 12).find(x => !x.arrive);

@@ -1647,12 +1647,13 @@ const TILE_MIN = { paddy: 30, wood: 22 };
           const frKind = o.frame != null ? o.frame : (P.opts || {}).frame, glassBox = P.frameGlass && frKind && frKind !== 'none' ? P.frameGlass(frKind, W, H) : null;
           const signTop = glassBox ? glassBox.y + 3 : 4;
           if (base - bh < signTop) { bh = Math.max(20, base - signTop); bw = bh / ratio; }    
+          const mini = bh < 64; if (mini) bw = Math.min(W * .28, bh / .42);    
           const by = base - bh, L = x - bw / 2;
           const ink = rgb(lit([28, 28, 26], .5)), font = (wt, px) => `${wt} ${Math.max(6, Math.round(px))}px ${FONT()}`;
           c.fillStyle = rgb(lit([70, 70, 72], .4)); c.fillRect(x - bw * .42, by + bh, 5, yp - by - bh); c.fillRect(x + bw * .42 - 5, by + bh, 5, yp - by - bh);
           c.fillStyle = rgb(lit([250, 250, 246], .75)); c.fillRect(L, by, bw, bh);
           c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ink;
-          if (!kana) {    
+          if (!kana || mini) {    
             c.font = font(600, bh * .38); c.fillText(st.name, x, by + bh * .36, bw * .9);
             c.fillStyle = rgb(lit(st.ghost ? [91, 143, 192] : [58, 166, 81], .6)); c.fillRect(L, by + bh * .66, bw, bh * .09);
           } else {

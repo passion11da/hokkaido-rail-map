@@ -128,7 +128,7 @@
   let cur = null, hiddenByFollow = false;
 
   function place() {
-    const low = innerHeight < 520, c = $('clock'), top = low ? 10 : c ? c.getBoundingClientRect().bottom + 10 : 14;    
+    const c = $('clock'), low = innerHeight < 520 || (!!c && innerWidth > 740 && innerHeight - c.getBoundingClientRect().bottom - (($('notice') || {}).offsetHeight || 40) < 284), top = low ? 10 : c ? c.getBoundingClientRect().bottom + 10 : 14;    
     el.style.left = low && c ? Math.round(c.getBoundingClientRect().right + 12) + 'px' : '';
     el.style.top = top + 'px';
     const room = innerHeight - top - (($('notice') || {}).offsetHeight || 40) - 14;    

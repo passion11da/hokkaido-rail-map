@@ -399,20 +399,21 @@
         }
       }
     }
-    const ff = FONT(), shown = new Set();    
+    const ff = FONT(), shown = new Set(), usedL = [];    
      
     if (follow) {
       const r = follow.r, K = kindOf(r), col = mix(K.color, K.dayColor, day);
       c.beginPath(); strokeLine(r.g); c.lineWidth = 3; c.strokeStyle = rgb(col, .22 + .1 * day); c.stroke();
       const names = zr > 3.2, used = [];
       c.font = '500 11.5px ' + ff; c.textBaseline = 'middle'; c.textAlign = 'left';
-      for (const st of r.stops) {
+      const E = r.stops.length - 1;
+      for (const st of [r.stops[0], r.stops[E], ...r.stops.slice(1, E)]) {    
         at(r, st.d, P); const x = sx(P.x), y = sy(P.y);
         if (x < -40 || x > W + 40 || y < -20 || y > H + 20) continue;
         c.beginPath(); c.arc(x, y, 2.6, 0, 6.3); c.fillStyle = rgb(k.land); c.fill();
         c.lineWidth = 1.2; c.strokeStyle = rgb(col, .85); c.stroke();
-        if (names && !used.some(u => Math.abs(u[0] - x) < 12 * st.name.length + 10 && Math.abs(u[1] - y) < 15)) {
-          used.push([x, y]); shown.add(st.name); c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = rgb(k.land, .8); c.strokeText(st.name, x + 7, y - 9); c.fillStyle = rgb(k.ink, .85); c.fillText(st.name, x + 7, y - 9);
+        if (names && !covered(x + 7, y - 9, 11.5 * st.name.length) && !used.some(u => Math.abs(u[0] - x) < 12 * st.name.length + 10 && Math.abs(u[1] - y) < 15)) {
+          used.push([x, y]); usedL.push([x, y]); shown.add(st.name); c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = rgb(k.land, .8); c.strokeText(st.name, x + 7, y - 9); c.fillStyle = rgb(k.ink, .85); c.fillText(st.name, x + 7, y - 9);
         }
       }
     }
@@ -462,13 +463,13 @@
     }
      
     c.textBaseline = 'middle'; c.textAlign = 'left';
-    const usedL = [];
     for (const l of labels) {
       if (!labelOn(l) || (l.hist && zr < 1.7) || shown.has(l.name)) continue;
       const gh = l.ghost && !era;
       const x = sx(l.x), y = sy(l.y), pin = l.name === pinName, tx = x + (pin ? 27 : 6), ty = y + (pin ? 0 : gh ? 10 : -9);    
       if (x < -60 || x > W + 10 || y < -10 || y > H + 10) continue;
       if (usedL.some(u => Math.abs(u[0] - x) < 13 * l.name.length + 8 && Math.abs(u[1] - y) < 16)) continue;
+      if (covered(tx, ty, 12 * l.name.length)) continue;
       usedL.push([x, y]);
       c.beginPath(); c.arc(x, y, 1.8, 0, 6.3);
       c.fillStyle = gh ? rgb(k.ghost, .8) : rgb(k.ink, .75); c.fill();
@@ -479,7 +480,7 @@
     }
      
     if (zr >= 5) for (const q of eki) {
-      const x = sx(q.lon * COS), y = sy(q.lat), gh = q.ghost && !era; if (shown.has(q.name) || usedL.some(u => Math.abs(u[0] - x) < 13 * q.name.length + 14 && Math.abs(u[1] - y) < 17)) continue;
+      const x = sx(q.lon * COS), y = sy(q.lat), gh = q.ghost && !era; if (shown.has(q.name) || usedL.some(u => Math.abs(u[0] - x) < 13 * q.name.length + 14 && Math.abs(u[1] - y) < 17) || covered(x + 8, y - 9, 12 * q.name.length)) continue;
       usedL.push([x, y]); shown.add(q.name); c.font = (gh ? '400 11px ' : '500 12px ') + ff; c.lineWidth = 3.6; c.lineJoin = 'round'; c.strokeStyle = rgb(k.land, .9); c.strokeText(q.name, x + 8, y - 9);
       c.fillStyle = rgb(gh ? (KISO ? mix(k.ghost, k.light ? k.ghost : [40, 88, 140], .6) : k.ghost) : k.ink, .9); c.fillText(q.name, x + 8, y - 9);
     }
@@ -501,6 +502,18 @@
     const out = window.rail.landWords(S.land, 4);
     if (S.seaKm >= 1) out.push(`海ぞい ${Math.round(S.seaKm)} km`);
     return out.length ? '沿線 ' + out.join('、') : '';
+  }
+   
+  const cover = { t: -1e9, r: [] };
+  function covered(x, y, w) {
+    const n = performance.now();
+    if (n - cover.t > 250) {
+      cover.t = n; cover.r = [];
+      for (const id of ['clock', 'dock', 'menuBtn', 'follow', 'board', 'zoomBar', 'tourBar', 'notice']) {
+        const e = $(id); if (!e || !e.offsetHeight || getComputedStyle(e).visibility === 'hidden') continue; const q = e.getBoundingClientRect(); if (q.width) cover.r.push([q.left - 3, q.top - 8, q.right + 3, q.bottom + 8]);
+      }
+    }
+    return cover.r.some(q => x + w > q[0] && x < q[2] && y > q[1] && y < q[3]);
   }
    
   const focus = { x: 0, y: 0 };
@@ -552,7 +565,7 @@
     rideBar();
     if (!tied()) { f.hidden = true; focus.x = focus.y = 0; return; }
     const t = follow, r = t.r, tl = r.runs[t.dir].tl, dep = s - t.t;
-    f.hidden = false; f.classList.toggle('is-ghost', r.ghost && !era);
+    const first = f.hidden; f.hidden = false; f.classList.toggle('is-ghost', r.ghost && !era); if (first) setTimeout(fitCards, 0);
     $('fKind').textContent = era ? kindOf(r).label + `(${year}年ごろ)` : r.ghost ? 'ありし日の列車' + (r.y1 ? `(${r.y1}年ごろまで)` : '(2005年ごろ)') : r.K.label;
     $('fName').textContent = r.name;
     $('fDir').textContent = `${tl[0].name} → ${tl[tl.length - 1].name}(${clock(dep + 60)} 発 → ${clock(dep + tl[tl.length - 1].arr)} 着ごろ)`;
@@ -779,20 +792,51 @@
     $('rideBack').textContent = follow ? '車窓にもどる' : 'また乗る'; $('rideOff').textContent = follow ? '降りる' : 'とじる';
   }
   if ($('ride')) { $('rideBack').onclick = comeBack; $('rideOff').onclick = () => { if (follow) unfollow(); else last = null; lastHud = 0; rideBar(); }; }
-  function setBig(b) { setTimeout(() => emit('big'), 0); $('follow').classList.toggle('big', !!b); $('bigBtn').textContent = b ? '車窓を小さく' : '車窓を大きく'; }
+  function setBig(b) { setTimeout(() => emit('big'), 0); $('follow').classList.toggle('big', !!b); fitCards(); $('bigBtn').textContent = b ? '車窓を小さく' : '車窓を大きく'; }
    
-  $('menuBtn').onclick = e => { if (wideScreen()) { unfold(); return; } const o = $('controls').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(o)); e.currentTarget.setAttribute('aria-pressed', String(o)); };
+  $('menuBtn').onclick = e => { if (!tucked()) { unfold(); return; } const o = $('controls').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(o)); e.currentTarget.setAttribute('aria-pressed', String(o)); };
   cv.addEventListener('pointerdown', () => { if ($('controls').classList.contains('open')) { $('controls').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').setAttribute('aria-pressed', 'false'); } });
    
   let lastTouch = performance.now();
   const wideScreen = () => innerWidth > 640 && innerHeight > 520;    
+  const tucked = () => !wideScreen() || document.documentElement.classList.contains('cramped');
+  
+
+  const dockAt = { k: '', w: 0, h: 0 };
+  function fitCards() {
+    const root = document.documentElement, f = $('follow'), wide = wideScreen(), lm = root.classList.contains('lm-open'), C = $('clock').getBoundingClientRect(), shown = !f.hidden;
+    if (wide && shown && !lm && !f.classList.contains('big')) {
+      const room = f.getBoundingClientRect().bottom - C.bottom - 10, rest = () => f.offsetHeight - $('win').offsetHeight; let lv = 0;
+      for (; ; lv++) { f.classList.remove('lowb'); for (let i = 1; i < 4; i++) f.classList.toggle('low' + i, i <= lv); if (lv === 3 || rest() + 112 <= room) break; }
+      const pane = [...f.querySelectorAll('.pane')].find(e => !e.hidden); f.style.setProperty('--pane-h', '150px');
+      if (lv === 3 && pane) f.style.setProperty('--pane-h', Math.max(84, Math.min(150, Math.floor(150 - (rest() + 72 - room)))) + 'px');
+      f.style.setProperty('--win-h', Math.max(72, Math.min(236, Math.floor(room - rest()))) + 'px');
+    } else {
+      f.classList.remove('low1', 'low2', 'low3', 'lowb'); f.style.removeProperty('--win-h'); f.style.removeProperty('--pane-h');
+      const over = () => C.bottom + 10 - f.getBoundingClientRect().top;
+      if (wide && shown && !lm && over() > 0) {    
+        const w = $('win'), p = [...f.querySelectorAll('.pane')].find(e => !e.hidden), h = f.offsetHeight - over(), pad = f.offsetHeight - f.querySelector('.f-view').offsetHeight;
+        f.classList.add('lowb'); f.style.setProperty('--win-h', Math.max(110, Math.floor(h - pad - (w.getBoundingClientRect().top - f.querySelector('.f-view').getBoundingClientRect().top + f.querySelector('.scene').offsetHeight + 7))) + 'px');
+        if (p) { f.style.setProperty('--pane-h', p.offsetHeight + 'px'); const o = over(); if (o > 0) f.style.setProperty('--pane-h', Math.max(84, Math.floor(p.offsetHeight - o)) + 'px'); }
+      }
+    }
+    let hit = false;
+    if (wide && !lm) {
+      const k = [innerWidth, innerHeight, mode].join(); if (dockAt.k !== k) { root.classList.remove('cramped'); dockAt.k = k; } if (!root.classList.contains('cramped')) { dockAt.w = $('dock').offsetWidth; dockAt.h = $('dock').offsetHeight; }
+      const c = $('controls').getBoundingClientRect(), left = c.right - dockAt.w - 8, bottom = c.top + dockAt.h + 8, F = f.getBoundingClientRect(), b = $('board'), B = b && !b.hidden ? b.getBoundingClientRect() : null;
+      hit = left < C.right || (B && left < B.right && bottom > B.top) || (shown && left < F.right && bottom + (root.classList.contains('cramped') ? 16 : 0) > F.top);
+    }
+    if (hit !== root.classList.contains('cramped')) { root.classList.toggle('cramped', hit); $('controls').classList.remove('open', 'folded'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').setAttribute('aria-pressed', 'false'); cover.t = -1e9; }
+  }
+  addEventListener('resize', fitCards); setInterval(fitCards, 300);
+  if (window.ResizeObserver) { const o = new ResizeObserver(fitCards); o.observe($('follow')); o.observe($('clock')); }    
   function unfold() { lastTouch = performance.now(); $('controls').classList.remove('folded'); }
   addEventListener('pointermove', unfold, { passive: true });
   addEventListener('pointerdown', unfold, { passive: true });
   addEventListener('keydown', unfold);
   $('controls').addEventListener('focusin', unfold);
   setInterval(() => {
-    if (!wideScreen()) { $('controls').classList.remove('folded'); return; }
+    if (tucked()) { $('controls').classList.remove('folded'); return; }
     const c = $('controls'), busy = c.matches(':hover') || c.contains(document.activeElement) || !$('about').hidden;
     const touring = !!(window.railTour && railTour.running);
      

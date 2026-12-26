@@ -192,7 +192,9 @@
     baseZ = Math.min(W / (6.9 * COS), (H - 40) / 4.5) * .96;
     view.z = view.z === old || !old ? baseZ : view.z * baseZ / old;
   }
-  function wide() { goAway(); target = { cx: 142.75 * COS, cy: 43.48, z: baseZ }; }
+   
+  const homeCy = () => 43.48 + (W <= 640 && H > W ? 20 / baseZ : 0);
+  function wide() { goAway(); target = { cx: 142.75 * COS, cy: homeCy(), z: baseZ }; }
   let target = null;
   
 
@@ -936,6 +938,6 @@
     const man = n => n >= 1e4 ? '約' + Math.round(n / 1e4).toLocaleString('ja-JP') + '万' : Math.round(n).toLocaleString('ja-JP');
     $('aboutScale').textContent = `作り込みの量:この画面には、${routes.length} の系統(いまの列車と、ありし日の列車。地下鉄も含む)と、1日あたり ${perDay.toLocaleString('ja-JP')} 本ぶんのダイヤが入っています。車窓と線路の横顔は、全系統の線路に沿って 100m ごと(延べ ${Math.round(km / 100) * 100 >= 1000 ? '約' + (Math.round(km / 100) * 100).toLocaleString('ja-JP') : Math.round(km)} km、約${(pts / 1e4).toFixed(1)}万地点)に、左右の土地利用 14 か所と標高 17 か所を国のメッシュデータから拾って作りました(値にして${man(pts * 31)}個)。人の手で1つずつ描いたものではなく、プログラムと AI(Claude)で組み立てています。`;
   } catch (e) { fail('about', e); }
-  addEventListener('resize', resize); resize(); view.z = baseZ; view.cy = 43.48;
+  addEventListener('resize', resize); resize(); view.z = baseZ; view.cy = homeCy();
   requestAnimationFrame(frame);
 })();

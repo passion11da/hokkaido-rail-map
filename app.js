@@ -957,7 +957,7 @@
        
        
        
-      const pos = n => stationList.find(x => x.name === n && !!x.ghost === !!ghost), bad = n => /[((]/.test(n);
+      const pos = n => stationList.find(x => x.name === n && !!x.ghost === !!ghost), bad = n => /[((]/.test(n) && !/線[))]$/.test(n);    
       for (const tier of [['local', 'ghost'], ['rapid'], null]) {
         let best = null, edge = null; const ends = [];
         for (const r of routes) {

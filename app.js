@@ -559,6 +559,7 @@
     const era = mode === 'year';
     $('date').textContent = era ? `${year}年ごろの、ある日 日本時間` : `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月${d.getUTCDate()}日(${'日月火水木金土'[d.getUTCDay()]}) 日本時間${season ? `・車窓は${SEASONS[season][0]}` : ''}`;
     const g = era ? 0 : trains.filter(t => t.r.ghost).length, n = trains.length - g;
+    if ($('nowMini')) $('nowMini').hidden = era || Math.abs(simNow - Date.now()) < 90e3;
     $('count').innerHTML = n + g === 0 ? '列車はみな眠っています' :
       (era ? `${year}年ごろなら <b>${n}</b> 本が走っています` : `いま <b>${n}</b> 本が走っています`) + (g ? `<span class="g"> + ありし日の列車 ${g} 本</span>` : '');
     const f = $('follow');
@@ -743,6 +744,7 @@
   function startFollow(t) { setTimeout(() => emit('follow'), 0); follow = t; away = false; last = { id: t.id, name: t.r.name }; $('hint').style.opacity = 0; lastHud = 0; win = 0; winAuto = !!window.RailScenery; }
   function setSpeed(v) { speed = v; emit('speed'); for (const [id, x] of [['sp1', 1], ['sp60', 60], ['sp600', 600]]) $(id).setAttribute('aria-pressed', String(x === v)); }
   $('sp1').onclick = () => setSpeed(1); $('sp60').onclick = () => setSpeed(60); $('sp600').onclick = () => setSpeed(600);
+  if ($('nowMini')) $('nowMini').onclick = () => $('nowBtn').click();
   $('nowBtn').onclick = () => { simNow = Date.now(); offset = 0; setSpeed(1); emit('time'); };
   function setMode(m) {
     if (m === 'y2005') { m = 'year'; year = 2005; }
@@ -964,7 +966,8 @@
           if (!!r.ghost !== !!ghost || (tier ? !tier.includes(r.kind) : ['local', 'ghost', 'rapid'].includes(r.kind))) continue;
           const k = r.stops.findIndex(x => x.name === name); if (k < 0) continue;
           const inner = k > 0 && k < r.stops.length - 1 && !bad(r.stops[k - 1].name) && !bad(r.stops[k + 1].name);
-          if (inner && (!best || r.stops.length > best.r.stops.length)) best = { r, k };
+          const w = inner ? r.stops[k + 1].d - r.stops[k - 1].d : 0;    
+          if (inner && (!best || (r.kind === 'express' ? w < best.w : r.stops.length > best.r.stops.length))) best = { r, k, w };
           if (!inner && r.stops.length > 1) { const nb = r.stops[k > 0 ? k - 1 : 1].name; if (!bad(nb)) { ends.push({ r, k, nb }); if (!edge || r.stops.length > edge.r.stops.length) edge = { r, k }; } }
         }
         if (best) { const st = best.r.stops, k = best.k; return { prev: st[k - 1].name, next: st[k + 1].name, route: best.r.id, kind: best.r.kind, km: st[k].d }; }
@@ -975,6 +978,20 @@
           if (e.nb === one) continue; const p2 = pos(e.nb); if (!p2) continue;
           const ax = (p1.lon - me.lon) * COS, ay = p1.lat - me.lat, bx = (p2.lon - me.lon) * COS, by = p2.lat - me.lat;
           const c = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1); if (c < score) { score = c; other = e.nb; }
+        }
+         
+         
+        if (!other && !ghost && me && p1 && edge.r.kind !== 'subway' && edge.r.kind !== 'tram') {
+          let near = 1e9;
+          for (const r of routes) {
+            if (r.ghost || r.id.startsWith('e-')) continue; const i = r.stops.findIndex(x => x.name === name); if (i < 0) continue;
+            for (const y of [r.stops[i - 1], r.stops[i + 1]]) {
+              if (!y || bad(y.name) || y.name === one) continue; const p2 = pos(y.name); if (!p2) continue;
+              const ax = (p1.lon - me.lon) * COS, ay = p1.lat - me.lat, bx = (p2.lon - me.lon) * COS, by = p2.lat - me.lat, d = Math.hypot(bx, by);
+              if ((ax * bx + ay * by) / (Math.hypot(ax, ay) * d || 1) < -.2 && d < near) { near = d; other = y.name; }
+            }
+          }
+          if (!other) { const e = ends.find(x => x.nb !== one && (p => p && Math.hypot((p.lon - me.lon) * COS, p.lat - me.lat) < .22)(pos(x.nb))); if (e) other = e.nb; }
         }
         const first = k > 0;    
         return { prev: first ? one : other, next: first ? other : one, route: edge.r.id, kind: edge.r.kind, km: st[k].d };

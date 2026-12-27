@@ -251,7 +251,7 @@ ${slot ? '' : '#searchBox { left: max(16px, env(safe-area-inset-left, 0px)); top
         const h = el('div', 'h'); h.appendChild(el('span', 'n', c.name));
         const y = c.type === 'station' ? yomiOf(c.name) : '';
         if (y) h.appendChild(el('span', 'y', y));
-        h.appendChild(el('span', 's-t tag', (c.ghost ? 'ありし日の' : '') + (c.type === 'line' ? '路線' : '駅')));
+        h.appendChild(el('span', 's-t tag', (c.ghost ? 'ありし日の' : '') + (c.type === 'line' ? '路線' : c.ghost && rail.stations.some(s => s.name === c.name && !s.ghost) ? '線の駅' : '駅')));
         li.append(h, el('div', 'd', detail(c)));
         li.addEventListener('mousedown', e => e.preventDefault());
         li.addEventListener('click', () => choose(c));

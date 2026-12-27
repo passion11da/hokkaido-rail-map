@@ -180,11 +180,12 @@
       const stop = F.kinds && F.kinds.length === 1 && F.kinds[0] === 'tram' ? '停留場' : '駅';
        
       const TW = window.RAIL_TOWNS, town = TW && TW.stations[cur.name + (cur.ghost ? '|g' : '|n')], lost = town && TW.lost.some(x => x.town === town);
-      txt.push(cur.ghost ? `2005年ごろにあって、いまはない駅です${ln ? `(${ln})` : ''}。` : ln ? `${town ? town + 'にある、' : ''}${ln}の${stop}です。` : '');
-      if (cur.ghost && town) txt.push(lost ? `${town}には、いま鉄道の駅が1つもありません。` : `${town}には、いまも別の駅があります。`);
+      const still = cur.ghost && R.stations && R.stations.some(x => x.name === cur.name && !x.ghost);    
+      txt.push(cur.ghost && still ? `いまもある駅です。2005年ごろは、ここから${ln || 'ほかの線'}も出ていました。` : cur.ghost ? `2005年ごろにあって、いまはない駅です${ln ? `(${ln})` : ''}。` : ln ? `${town ? town + 'にある、' : ''}${ln}の${stop}です。` : '');
+      if (cur.ghost && town && !still) txt.push(lost ? `${town}には、いま鉄道の駅が1つもありません。` : `${town}には、いまも別の駅があります。`);
       if (F.n) {
         const parts = KIND_ORDER.filter(k => F.byKind[k]).map(k => `${KIND[k] || '普通'} ${F.byKind[k]}`);
-        txt.push(cur.ghost ? `ありし日は、1日におよそ ${F.n} 本の列車が止まりました(推定)。`
+        txt.push(cur.ghost ? `${still ? 'なくなった区間の列車は' : 'ありし日は'}、1日におよそ ${F.n} 本${still ? 'でした' : 'の列車が止まりました'}(推定)。`
           : jitsu() ? `平日の公開されている時刻をもとに走らせていて、1日におよそ ${F.n} 本が止まります。`
           : `推定のダイヤで、1日におよそ ${F.n} 本が止まります${parts.length > 1 ? `(${parts.join('・')})` : ''}。`);    
       }

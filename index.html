@@ -86,6 +86,7 @@ button[aria-pressed="true"], .chip[aria-pressed="true"] { background: var(--pres
 #clock h1 { font: 700 13px/1.3 var(--body); margin: 0; padding-bottom: 7px; border-bottom: 4px solid var(--sign); }
 #time { font: 700 clamp(34px, 4.4vw, 42px)/1.1 var(--display); font-variant-numeric: tabular-nums; margin-top: 8px; }
 #date { font-size: 12px; color: var(--ink-soft); margin-top: 1px; }
+#dateRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; } :root[data-kata] #nowMini, #nowMini { font-size: 12px; min-height: 36px; padding: 6px 11px; } #nowMini[hidden], #stage:has(#follow:not([hidden])) #nowMini, #stage:has(#board:not([hidden])) #nowMini { display: none; }   @media (min-width: 641px) and (min-height: 521px) { html:not(.cramped) #nowMini { display: none; } }   
 #count { margin-top: 6px; font-size: 13px; line-height: 1.5; }
 #count b { color: var(--lamp); font: 700 16px/1 var(--display); font-variant-numeric: tabular-nums; margin: 0 .1em; }
 #count .g { color: var(--ghost); }
@@ -367,7 +368,7 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
   <div class="hud" id="clock">
     <h1>北海道鉄道マップ</h1>
     <div id="time">--:--:--</div>
-    <div id="date"></div>
+    <div id="dateRow"><span id="date"></span><button id="nowMini" class="quiet" hidden>いまに戻る</button></div>
     <div id="count"></div>
     <div id="ride" hidden role="group" aria-label="乗っている列車"><div class="r-t"><span id="rideTxt"></span><b id="rideName"></b></div><button id="rideBack"></button><button id="rideOff"></button></div>
     <div id="searchSlot"></div>

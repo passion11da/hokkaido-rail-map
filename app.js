@@ -748,11 +748,14 @@
      
     let bs = null, bd = 16;
     if (view.z / baseZ >= 3 && window.railBoard) for (const q of stationList) { if (!stationOn(q, view.z / baseZ)) continue; const d = Math.hypot(sx(q.lon * COS) - px, sy(q.lat) - py); if (d < bd) { bd = d; bs = q; } }
-    if (hit && !(bs && bd + 5 < best)) startFollow(hit);
+    if (hit && !(bs && bd + 5 < best)) rideOn(hit);
     else if (bs) window.railBoard.open(bs.name, { ghost: bs.ghost, fly: false });
   }
   function closeMenu() { if ($('controls').classList.contains('open')) { $('controls').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').setAttribute('aria-pressed', 'false'); } }
   function startFollow(t) { closeMenu(); setTimeout(() => emit('follow'), 0); follow = t; away = false; last = { id: t.id, name: t.r.name }; $('hint').style.opacity = 0; lastHud = 0; win = 0; winAuto = !!window.RailScenery; }
+   
+  let likeBig = true;
+  function rideOn(t) { startFollow(t); if (likeBig && innerWidth >= 1000 && innerHeight >= 640) setBig(true); }
   function setSpeed(v) { speed = v; emit('speed'); for (const [id, x] of [['sp1', 1], ['sp60', 60], ['sp600', 600]]) $(id).setAttribute('aria-pressed', String(x === v)); }
   $('sp1').onclick = () => setSpeed(1); $('sp60').onclick = () => setSpeed(60); $('sp600').onclick = () => setSpeed(600);
   if ($('nowMini')) $('nowMini').onclick = () => $('nowBtn').click();
@@ -785,18 +788,18 @@
   }
   $('yearPlay').onclick = () => playTimer ? stopPlay() : playYears();
   $('pickBtn').onclick = () => {
-    const pick = () => { const c = trains.filter(t => !t.r.K.city && !t.stopped); if (c.length) startFollow(c[Math.floor(Math.random() * c.length)]); return !!c.length; };
+    const pick = () => { const c = trains.filter(t => !t.r.K.city && !t.stopped); if (c.length) rideOn(c[Math.floor(Math.random() * c.length)]); return !!c.length; };
     if (pick()) return;
     window.rail.setTime('07:30'); setTimeout(pick, 200);    
   };
   $('sideBtn').onclick = () => { win = 1 - win; winAuto = false; lastHud = 0; };
-  $('bigBtn').onclick = () => setBig(!$('follow').classList.contains('big'));
+  $('bigBtn').onclick = () => { likeBig = !$('follow').classList.contains('big'); setBig(likeBig); };
   $('wideBtn').onclick = wide; $('unfollowBtn').onclick = unfollow;
   if ($('ekiBtn')) $('ekiBtn').onclick = () => { const n = $('ekiBtn').dataset.n, g = !!$('ekiBtn').dataset.g; if (!n || !window.railBoard) return; window.railBoard.open(n, { ghost: g, fly: true }); };
    
   function unfollow() { follow = null; away = false; target = null; emit('follow'); }
   function goAway() { if (!tied()) return; away = true; lastHud = 0; emit('follow'); }    
-  function comeBack() { if (follow) { away = false; lastHud = 0; emit('follow'); return true; } const t = last && trains.find(x => x.id === last.id); if (t) startFollow(t); return !!t; }
+  function comeBack() { if (follow) { away = false; lastHud = 0; emit('follow'); return true; } const t = last && trains.find(x => x.id === last.id); if (t) rideOn(t); return !!t; }
    
   function rideBar() {
     const el = $('ride'); if (!el) return; const t = follow || (last && trains.find(x => x.id === last.id)), show = !!t && !tied();
@@ -1026,9 +1029,9 @@
      
     rideFrom(id, depSec) {
       const now = secOfDay(simNow), ahead = ((depSec - 50 - now) % DAY + DAY) % DAY;    
-      if (ahead > DAY - 120 || ahead < 1) { this.followTrain(id); return 'now'; }
+      if (ahead > DAY - 120 || ahead < 1) { const t = trains.find(x => x.id === id); if (t) rideOn(t); return 'now'; }
       simNow += ahead * 1000; offset = simNow - Date.now(); trains = compute(secOfDay(simNow)); emit('time');
-      const t = trains.find(x => x.id === id); if (t) startFollow(t);
+      const t = trains.find(x => x.id === id); if (t) rideOn(t);
       return t ? 'jumped' : 'none';
     }, pinLabel(n) { pinName = n || ''; }, toScreen(lon, lat) { return [sx(lon * COS), sy(lat)]; }, on(f) { listeners.push(f); }, view,
   };

@@ -76,7 +76,13 @@
     const names = t.r.stops.map(q => [X(q.d * total / L), q.name]).filter(q => q[0] >= 0 && q[0] <= w).sort((p, q) => p[0] - q[0]); let end = -9;    
     for (const [x, n] of names) { const z = g.measureText(n).width, x0 = Math.max(0, Math.min(w - z, x - z / 2)); if (x0 < end + 10) continue; g.fillText(n, x0, h - 7); g.fillRect(x, B - 3, 1, 5); end = x0 + z; }
   }
-  function tick() { const R = rail.riding(); if (!open || !R) return; if (R.t.r.kind === 'subway') { show(open); return; } if (open === 'ahead') ahead(R); else { data(R); if (V.era === 'hito') graph(R); } }
+   
+  function machi(R) {
+    const TW = window.RAIL_TOWNS, d = R.t.d; if (!TW || !window.railBoard || !window.railBoard.jinko) return;
+    let n = '', b = 1e9; for (const s of R.t.r.stops) { const t = TW.stations[s.name + '|n'] || TW.stations[s.name + '|g'], e = Math.abs(s.d - d); if (t && e < b) { b = e; n = t; } }
+    window.railBoard.jinko(n, $('popTown'), `いちばん近い駅がある${n}に住む人の数`);
+  }
+  function tick() { const R = rail.riding(); if (!open || !R) return; if (R.t.r.kind === 'subway') { show(open); return; } if (open === 'ahead') ahead(R); else { data(R); if (V.era === 'hito') { graph(R); machi(R); } } }
   setInterval(() => {
     const R = rail.riding(), sub = !R || R.t.r.kind === 'subway'; $('aheadBtn').hidden = $('dataBtn').hidden = sub; if (sub && R && open) show(open);
     if (!R && open) show(open); tick();

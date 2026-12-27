@@ -138,8 +138,8 @@
     g.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < N; i++) {
       const off = Math.sin(i * .55 + ph) * h * .012 + Math.sin(i * 1.7 + ph * 2) * h * .006, y0 = base + off;
-      const cut = g.createLinearGradient(0, y0 - h * .05, 0, y0 + h * .01); cut.addColorStop(0, 'rgba(0,0,0,0)'); cut.addColorStop(1, 'rgba(0,0,0,1)');
-      g.fillStyle = cut; g.fillRect(i * sw - .5, y0 - h * .05, sw + 1, h);
+      const cut = g.createLinearGradient(0, y0 - h * .1, 0, y0 + h * .02); cut.addColorStop(0, 'rgba(0,0,0,0)'); cut.addColorStop(1, 'rgba(0,0,0,1)');
+      const xa = Math.floor(i * sw), xb = Math.floor((i + 1) * sw); g.fillStyle = cut; g.fillRect(xa, y0 - h * .1, xb - xa, h);    
     }
     g.globalCompositeOperation = 'source-atop';
     const sh = g.createLinearGradient(0, base - h * depth, 0, base); sh.addColorStop(0, rgb(K.base, 0)); sh.addColorStop(.6, rgb(K.base, .2)); sh.addColorStop(1, rgb(K.base, .6));
@@ -149,40 +149,34 @@
    
   function flatBase(g, w, h, base, K, depth) {
     g.globalCompositeOperation = 'destination-out';
-    const cut = g.createLinearGradient(0, base - h * .05, 0, base + h * .01); cut.addColorStop(0, 'rgba(0,0,0,0)'); cut.addColorStop(1, 'rgba(0,0,0,1)');
-    g.fillStyle = cut; g.fillRect(0, base - h * .05, w, h);
+    const cut = g.createLinearGradient(0, base - h * .1, 0, base + h * .02); cut.addColorStop(0, 'rgba(0,0,0,0)'); cut.addColorStop(1, 'rgba(0,0,0,1)');
+    g.fillStyle = cut; g.fillRect(0, base - h * .1, w, h);
     g.globalCompositeOperation = 'source-atop';
     const sh = g.createLinearGradient(0, base - h * depth, 0, base); sh.addColorStop(0, rgb(K.base, 0)); sh.addColorStop(.6, rgb(K.base, .22)); sh.addColorStop(1, rgb(K.base, .62));
     g.fillStyle = sh; g.fillRect(0, base - h * depth, w, h * depth + 2);
     g.globalCompositeOperation = 'source-over';
   }
   const CUM = [    
-    { a: 1.05, n: 2, hf: .98, wf: .64, rf: .85 },      
-    { a: 2.5, n: 4, hf: .74, wf: .9, rf: .85 },      
-    { a: 2.1, n: 4, hf: .6, wf: .84, rf: .8 },       
-    { a: 3.2, n: 3, hf: .42, wf: .9, rf: 1.05 },     
-    { a: 1.4, n: 3, hf: .96, wf: .76, rf: .8 }];     
+    { a: 1.5, n: 3, hf: .98, wf: .92 },      
+    { a: 2.5, n: 4, hf: .78, wf: .94 },      
+    { a: 2.1, n: 3, hf: .7, wf: .9 },       
+    { a: 3, n: 4, hf: .62, wf: .94 },     
+    { a: 1.8, n: 3, hf: .92, wf: .92 }];     
+   
+   
   function paintCum(g, w, h, rnd, K, sdx, sp) {
-    const base = h * .88, P = [], n = sp.n, span = w * sp.wf, x0 = w * (.5 - sp.wf / 2), big = (rnd() * n) | 0;
+    const base = h * .88, P = [], n = sp.n + 1, span = w * sp.wf, x0 = w * (.5 - sp.wf / 2), pk = .34 + .32 * rnd();
     for (let k = 0; k < n; k++) {
-      const u = (k + .5) / n, bell = 1 - (2 * u - 1) * (2 * u - 1) * .72, hk = Math.min(base - 3, h * sp.hf * bell * (.7 + .3 * rnd()) * (k === big ? 1.08 : 1));
-      const r0 = Math.min(span / n * sp.rf * (k === big ? 1.3 : .72 + .3 * rnd()), hk * .52), cx = x0 + span * u + (rnd() - .5) * span / n * .45;    
-      let ri = r0, y = base - ri * .7, first = true;
-      for (let t = 0; t < 9; t++) {
-        const rx = ri * (1 + (rnd() - .5) * .3), ry = rx * (first ? .8 : .94), px = cx + (rnd() - .5) * ri * .5;
-        P.push({ x: px, y, rx, ry });
-        const m = 2 + (rnd() * 3 | 0);
-        for (let q = 0; q < m; q++) {    
-          const an = -Math.PI * (.05 + .9 * rnd()), cr = rx * (.28 + .4 * rnd()), qx = px + Math.cos(an) * rx * .82, qy = y + Math.sin(an) * ry * .82;
-          if (qy + cr * .3 < base - 2) P.push({ x: qx, y: qy, rx: cr, ry: cr * .92 });
-        }
-        const ny = y - ri * .62, nr = ri * (.8 + .12 * rnd()); if (nr < r0 * .28 || ny - nr < base - hk) break;
-        y = ny; ri = nr; first = false;
+      const u = (k + .5) / n, far = Math.abs(u - pk) / Math.max(pk, 1 - pk), hk = h * sp.hf * .9 * (1 - .66 * Math.pow(far, .9)) * (.84 + .16 * rnd());
+      const rx = Math.max(span / n * (.66 + .16 * rnd()), hk * .42), cx = Math.max(x0 + rx, Math.min(x0 + span - rx, x0 + span * u + (rnd() - .5) * span / n * .3)), cy = base - hk * .4;
+      P.push({ x: cx, y: cy, rx: rx * .92, ry: hk * .5 });
+      const m = 8 + (rnd() * 4 | 0);
+      for (let q = 0; q < m; q++) {    
+        const an = -Math.PI * (-.04 + 1.08 * (q + .15 + .7 * rnd()) / m), up = Math.max(0, -Math.sin(an)), cr = Math.min(rx, hk) * (.15 + .2 * rnd() + .1 * up), qx = cx + Math.cos(an) * rx * .8, qy = cy + Math.sin(an) * (hk * .58 - cr * .8);
+        P.push({ x: qx, y: Math.min(qy, base - cr * .6), rx: cr * 1.1, ry: cr });
       }
     }
-    for (let k = 0; k < n + 1; k++) { const fr = span / n * .75, fy = h * .1; P.push({ x: x0 + span * k / n, y: base - fy * .8, rx: fr, ry: fy, a: .9 }); }    
-    for (let q = 0; q < 5; q++) { const cr = h * (.025 + .03 * rnd()), qx = w * (.1 + .8 * rnd()), qy = base - h * (.1 + .5 * rnd()); P.push({ x: qx + (qx < w / 2 ? -1 : 1) * span * .38 * rnd(), y: qy, rx: cr, ry: cr * .8, a: .42 }); }    
-    drawBody(g, w, h, P, K, sdx, base); wavyBase(g, w, h, base, K, .3, rnd);
+    drawBody(g, w, h, P, K, sdx, base); flatBase(g, w, h, base, K, .3);
   }
   function paintSc(g, w, h, rnd, K, sdx, rows) {    
      
@@ -212,12 +206,12 @@
   }
   function paintCi(g, w, h, rnd, K) {    
      
-    g.lineCap = 'round';
+    g.lineCap = 'butt';    
     const col = mix(K.top, [255, 255, 255], .3), nS = 3 + (rnd() * 2 | 0);
     for (let s = 0; s < nS; s++) {
       const x0 = w * (.05 + .25 * rnd()), y0 = h * (.2 + .5 * rnd()), len = w * (.45 + .45 * rnd()), bend = (rnd() - .4) * h * .6, N = 30, B = 11;
       for (let bI = 0; bI < B; bI++) {
-        const dy = (rnd() - .5) * h * .13, dx = (rnd() - .5) * len * .12, lf = .55 + .45 * rnd(), wid = h * (.04 + .05 * rnd()), drift = rnd() * h * .35, ab = .06 + .06 * rnd();
+        const dy = (rnd() - .5) * h * .13, dx = (rnd() - .5) * len * .12, lf = .55 + .45 * rnd(), wid = h * (.07 + .08 * rnd()), drift = rnd() * h * .35, ab = .06 + .06 * rnd();
         for (let i = 0; i < N; i++) {
           const t0 = i / N * lf, t1 = (i + 1) / N * lf, f = i / N, env = Math.pow(Math.sin(Math.PI * Math.min(1, f * 1.2 + .02)), .6) * (1 - f * .55);
           const p0 = { x: x0 + dx + len * t0, y: y0 + dy + bend * Math.sin(t0 * 2.2) + t0 * h * .15 + f * f * drift }, p1 = { x: x0 + dx + len * t1, y: y0 + dy + bend * Math.sin(t1 * 2.2) + t1 * h * .15 + (f + 1 / N) * (f + 1 / N) * drift };
@@ -225,19 +219,6 @@
         }
       }
     }
-  }
-  function paintAl(g, w, h, rnd, K, sdx) {    
-    const P = [], M = 6, tilt = (rnd() - .5) * .25;    
-    for (let j = 0; j < M; j++) {
-      const N = 9 + (rnd() * 7 | 0), sz = .75 + .6 * rnd(), ph = rnd() * 6;
-      for (let i = 0; i < N; i++) {
-        const u = (i + .5 + (rnd() - .5) * .7) / N, v = (j + .5) / M + Math.sin(u * 5 + ph) * .05 + (u - .5) * tilt, e = Math.max(0, 1 - Math.pow((u - .5) * 2, 2) - Math.pow((v - .5) * 2, 2) * .9);
-        if (e < .08 || rnd() < .18) continue;
-        const rx = w / 14 * (.3 + .5 * rnd() * rnd() + .15) * sz * (.55 + .45 * e);
-        P.push({ x: w * u, y: h * (.12 + .76 * v) + (rnd() - .5) * rx * .8, rx, ry: rx * (.55 + .3 * rnd()), a: Math.min(.8, e * 1.8) * (.7 + .3 * rnd()) });
-      }
-    }
-    drawPuffs(g, P, K, sdx);
   }
   function paintHz(g, w, h, rnd, K, sdx) {    
     const P = [], base = h * .86, n = 34;
@@ -249,7 +230,7 @@
     g.globalCompositeOperation = 'destination-in'; const ed = g.createLinearGradient(0, 0, w, 0); ed.addColorStop(0, 'rgba(0,0,0,0)'); ed.addColorStop(.06, 'rgba(0,0,0,1)'); ed.addColorStop(.94, 'rgba(0,0,0,1)'); ed.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = ed; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
   }
-  const ASPECT = { cum: v => CUM[v].a, sc: v => [5.6, 4.6][v], ci: v => [4.8, 5.8][v], al: () => 2.5, hz: () => 10 };
+  const ASPECT = { cum: v => CUM[v].a, sc: v => [5.6, 4.6][v], ci: v => [4.8, 5.8][v], hz: () => 10 };
   function bakeCloud(kind, v, hpx, p, sdx, W) {    
     const bk = bakeFn(); if (!bk) return null;
     const K = cloudCols(p), key = [p.tc, p.aw, p.nw, p.ml, p.mr, p.inv, sdx].join('.');
@@ -257,7 +238,6 @@
       if (kind === 'cum') { g.save(); g.translate(w / 2, h * .88); g.scale(.84, .84); g.translate(-w / 2, -h * .88); paintCum(g, w, h, rnd, K, sdx, CUM[v]); g.restore(); }    
       else if (kind === 'sc') paintSc(g, w, h, rnd, K, sdx, v ? 1 : 2);
       else if (kind === 'ci') paintCi(g, w, h, rnd, K);
-      else if (kind === 'al') paintAl(g, w, h, rnd, K, sdx);
       else paintHz(g, w, h, rnd, K, sdx);
     };
     return bk('cl-' + kind, v, hpx * 1.5, ASPECT[kind](v), key, paint);
@@ -481,7 +461,7 @@
     const span = W * 1.5, clouds = [];
     const addC = (kind, v, d, hpx, key, al, spd) => {
       const sd = key + 13 * dayn, y = hz * (.1 + .78 * d), x = (((hash(sd, 11) * span + now / 90000 * (6 + 8 * hash(sd, 12)) * (spd == null ? .4 + .6 * (1 - d) : spd)) % span) + span) % span - W * .25;
-      clouds.push({ kind, v, d, y, hpx, x, al, sd, z: kind === 'ci' ? 3 : kind === 'al' ? 2.6 : kind === 'hz' ? 2 : d });
+      clouds.push({ kind, v, d, y, hpx, x, al, sd, z: kind === 'ci' ? 3 : kind === 'hz' ? 2 : d });
     };
     const pool = summer ? [0, 4, 4, 1, 2, 0] : spring ? [1, 2, 3, 2, 1] : fall ? [2, 3, 3, 2] : [3, 3, 2];
     const grow = summer ? 1.25 : winter ? .85 : fall ? .8 : 1;
@@ -498,7 +478,6 @@
     }
     const nCi = rg === 0 ? 1 : rg === 1 ? 3 + (hash(dayn, 80) * 3 | 0) : rg === 2 ? 1 + (hash(dayn, 80) * 2 | 0) : (hash(dayn, 80) * 2 | 0);
     for (let i = 0, N = Math.min(lite ? 2 : 9, nCi + (fall || winter ? 1 : 0)); i < N; i++) { const sd = 200 + i; addC('ci', hash(sd + dayn, 81) < .5 ? 0 : 1, .05 + .3 * hash(sd + dayn, 82), H * (.1 + .07 * hash(sd + dayn, 83)), 200 + i, (.5 + .35 * hash(sd + dayn, 84)) * (rg === 0 ? .6 : 1), 1.4); }
-    if (fall && rg > 0 && !lite) for (let i = 0; i < 1 + (hash(dayn, 85) * 2 | 0); i++) addC('al', 0, .15 + .2 * hash(dayn + i, 86), H * (.12 + .05 * hash(dayn + i, 87)), 300 + i, .85, .9);
     if (rg > 0) for (let i = 0; i < (lite ? 2 : 3); i++) addC('hz', i % 2, .995, H * (.032 + .02 * hash(dayn + i, 88)), 400 + i, .55, .2);
     if (rg === 4 && !lite) {    
       for (let i = 0; i < 6; i++) { const sd = i * 5 + 17 * dayn; addC('sc', i % 2, .06 + .82 * (i + hash(sd, 64) * .6) / 6, H * (.3 - .036 * i) * (.8 + .4 * hash(sd, 65)), 500 + i, .34, .6); }

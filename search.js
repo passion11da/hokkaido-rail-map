@@ -121,8 +121,13 @@ ${slot ? '' : '#searchBox { left: max(16px, env(safe-area-inset-left, 0px)); top
     for (const L of lineList) { L.key = norm(L.name); L.km = L.main.km || 0; }
     const stationList = rail.stations.map(s => ({ type: 'station', s, name: s.name, ghost: !!s.ghost, key: norm(s.name) }));
 
+     
     function search(q) {
-      const k = norm(q); if (!k) return [];
+      const k = norm(q).replace(/(.)駅$/, '$1'), a = find(k);
+      return a.length ? a : find(k.replace(/(.)えき$/, '$1'));
+    }
+    function find(k) {
+      if (!k) return [];
       yomi();
       const out = [];
       const rank = (key, extra) => key === k ? 0 : key.startsWith(k) ? 1 : key.includes(k) ? 2 : extra && extra.some(n => n.includes(k)) ? 2 : -1;

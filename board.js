@@ -221,12 +221,12 @@
   }
 
    
-  function jinko(town) {
-    const box = q('.b-jin'), J = window.RAIL_JINKO, v = J && town && J.t[town]; if (box.dataset.k === (town || '')) return; box.dataset.k = town || ''; box.hidden = !v; if (!v) return;
+  function jinko(town, box = q('.b-jin'), title) {    
+    const J = window.RAIL_JINKO, v = J && town && J.t[town]; if (box.dataset.k === (town || '')) return; box.dataset.k = town || ''; box.hidden = !v; if (!v) return;
     const W = 300, X = y => 12 + (y - 1975) / 50 * (W - 24), m = Math.max(...v), Y = n => 74 - n / m * 52, P = J.y.map((y, i) => [X(y), Y(v[i])]), num = n => n.toLocaleString('en-US'), at = i => `${P[i][0].toFixed(1)} ${P[i][1].toFixed(1)}`, last = v.length - 1, i05 = J.y.indexOf(2005);
     const lab = i => { const e = i === 0 ? 'start' : i === last ? 'end' : 'middle'; return `<text x="${i === 0 ? 0 : i === last ? W : P[i][0]}" y="${P[i][1] - 7}" text-anchor="${e}">${num(v[i])}</text>`; };
     box.innerHTML = `<b></b><svg viewBox="0 0 ${W} 92" role="img"><path d="M${P.map((_, i) => at(i)).join('L')}L${P[last][0]} 74L${P[0][0]} 74Z" fill="currentColor" opacity=".12"/><path d="M${at(0)}L${at(1)}" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/><path d="M${P.slice(1).map((_, i) => at(i + 1)).join('L')}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/>${P.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="currentColor"/>`).join('')}${[0, i05, last].map(lab).join('')}<path d="M0 74H${W}" stroke="currentColor" opacity=".35"/>${[0, i05, last].map(i => `<text x="${i === 0 ? 0 : i === last ? W : P[i][0]}" y="88" text-anchor="${i === 0 ? 'start' : i === last ? 'end' : 'middle'}">${J.y[i]}年</text>`).join('')}</svg><small>国勢調査の1975年と、1995年からの5年ごと。いまの${/市$/.test(town) ? '市' : /町$/.test(town) ? '町' : '村'}の範囲で数えています</small>`;
-    box.firstChild.textContent = `${town}に住む人の数`; box.querySelector('svg').setAttribute('aria-label', `${town}の人口。` + J.y.map((y, i) => `${y}年 ${num(v[i])}人`).join('、'));
+    box.firstChild.textContent = title || `${town}に住む人の数`; box.querySelector('svg').setAttribute('aria-label', `${town}の人口。` + J.y.map((y, i) => `${y}年 ${num(v[i])}人`).join('、'));
   }
 
   const nextRide = () => R.timesAt(cur.name, 12).find(x => !x.arrive);
@@ -300,7 +300,7 @@
   function ride(t) {
     if (R.rideFrom) R.rideFrom(t.id, t.sec); else R.followTrain(t.id);
   }
-  window.railBoard = { sign: safe((name, ghost, nb) => { const d = document.createElement('div'); d.className = 'b-sign'; d.innerHTML = SIGN; fillSign(d, name, !!ghost, nb); return d; }), open: safe(open), close: safe(close), get current() { return cur ? cur.name : null; } };
+  window.railBoard = { jinko: safe(jinko), sign: safe((name, ghost, nb) => { const d = document.createElement('div'); d.className = 'b-sign'; d.innerHTML = SIGN; fillSign(d, name, !!ghost, nb); return d; }), open: safe(open), close: safe(close), get current() { return cur ? cur.name : null; } };
    
   window.railSign = name => { const k = yomi(name); return { kana: k, roma: k ? roma(k, name) : '' }; };
 

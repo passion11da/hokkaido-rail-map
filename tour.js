@@ -516,7 +516,7 @@ html.lm-open #stage > #tourBar { display: flex !important; }
       stopAll(false);    
     }));
     setInterval(safe(() => {
-      if (shizuka || tourOn || document.hidden) return;
+      if (shizuka || tourOn || document.hidden || (window.railPlayer && railPlayer.mode)) return;    
       if (window.railBoard && window.railBoard.current) return;    
       const about = $('about'); if (about && !about.hidden) return;
       if (Date.now() - lastAct >= api.idleMs) { touched(); toggleTour(); }

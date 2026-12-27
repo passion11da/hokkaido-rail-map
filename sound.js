@@ -177,7 +177,7 @@
     const b = document.getElementById('soundBtn'); if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   }
    
-  document.addEventListener('visibilitychange', () => { if (!ctx || !on) return; if (document.hidden) ctx.suspend(); else { last = 0; ctx.resume(); } });
+  document.addEventListener('visibilitychange', () => { if (!ctx || !on) return; if (document.hidden && !(window.railPlayer && railPlayer.outside)) ctx.suspend(); else { last = 0; ctx.resume(); } });
   const b = document.getElementById('soundBtn');
   if (b) { b.hidden = false; b.setAttribute('aria-pressed', 'false'); b.onclick = () => setOn(!on); }
    

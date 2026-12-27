@@ -310,7 +310,7 @@
   const sceneNow = () => { if (!season) return simNow; const d = new Date(simNow + 9 * 3600e3); return Date.UTC(d.getUTCFullYear(), SEASONS[season][1], SEASONS[season][2]) - 9 * 3600e3 + (simNow + 9 * 3600e3) % 864e5; };
   const sceneMonth = () => new Date(sceneNow() + 9 * 3600e3).getUTCMonth() + 1;
   let isDay = null, lastSky = { day: 0 }, win = 0, winAuto = false;
-  const wcv = $('win'), wctx = wcv.getContext('2d');
+  const wcv = $('win'), mainWin = wcv, mainCtx = wcv.getContext('2d');
 
   let scr = null, scrKey = '', scrCx = 0, scrCy = 0, scrZ = 0, scrAt = 0, lastZ = 0;
   function landLayer(c, k, day, M) {
@@ -643,6 +643,7 @@
     return { ...s, d };
   }
 
+  const dpr0 = () => dpr;
    
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
    
@@ -652,7 +653,12 @@
   const listeners = []; function emit(what) { for (const f of listeners) try { f(what); } catch (e) { fail('listener', e); } }
    
    
-  function frame() { try { frameBody(); } catch (e) { fail('frame', e); } requestAnimationFrame(frame); }
+   
+  let hostWin = window, tickNo = 0;
+  function nextFrame() { const n = ++tickNo; hostWin.requestAnimationFrame(() => { if (n === tickNo) frame(); }); }
+  function frame() { try { frameBody(); } catch (e) { fail('frame', e); } nextFrame(); }
+   
+  let stage = null, mapAt = 0, arrived = '';    
   function frameBody() {
     const real = performance.now(), dt = Math.min(200, real - lastReal); lastReal = real;
     ema = fine ? 16 : ema + (dt - ema) * .05; if (ema > 40) lite = true; else if (ema < 24) lite = false;    
@@ -662,7 +668,7 @@
     if (follow) {
       const f = trains.find(t => t.id === follow.id);
       if (f) { follow = f; if (!away) { const z = Math.max(view.z, baseZ * (f.r.K.city ? 14 : 5)); target = { cx: f.x - focus.x / z, cy: f.y + focus.y / z, z }; } }
-      else { follow = null; away = false; emit('follow'); }    
+      else { const tl = follow.r.runs[follow.dir].of(follow.i); arrived = tl[tl.length - 1].name; follow = null; away = false; emit('follow'); }    
     }
     if (target) {
       const e = calm ? 1 : 1 - Math.pow(.0015, dt / 1000);
@@ -670,10 +676,12 @@
       view.z *= Math.pow(target.z / view.z, e); if (Math.abs(target.z / view.z - 1) < .002) view.z = target.z;    
       if (!tied() && Math.abs(target.z / view.z - 1) < .002 && Math.hypot(target.cx - view.cx, target.cy - view.cy) * view.z < 1) target = null;
     }
-    try { draw(s); hud(s); } catch (e) { fail('draw', e); }
+     
+    if (!(document.hidden || (stage && stage.cover)) || real - mapAt > 1000) try { mapAt = real; draw(s); } catch (e) { fail('draw', e); }
+    try { hud(s); } catch (e) { fail('draw', e); }
     if (!sceneryOff) try {
-    if (follow && window.RailScenery && !$('follow').hidden) {
-        const w = wcv.clientWidth, h = wcv.clientHeight;
+    if (follow && window.RailScenery && (stage || !$('follow').hidden)) {
+        const wcv = stage ? stage.canvas : mainWin, wctx = stage ? stage.ctx : mainCtx, dpr = stage ? stage.win.devicePixelRatio || 1 : dpr0(), w = wcv.clientWidth, h = wcv.clientHeight;
          
          
         const wd = (w > 700 ? Math.min(dpr, 1.25) : dpr) * sceneQ;
@@ -686,7 +694,7 @@
         const near = f.stopped ? tl[f.k] : (tl[f.k + 1] && Math.abs(tl[f.k + 1].d - (f.dir ? r.len - f.d : f.d)) < .12 ? tl[f.k + 1] : Math.abs(tl[f.k].d - (f.dir ? r.len - f.d : f.d)) < .12 ? tl[f.k] : null);
         const passing = win === 1 && speed <= 5 && !f.stopped ? passingTrains(f, heading) : null, tScene = performance.now();
         RailScenery.withView(() => RailScenery.draw(wctx, w, h, f, {
-          names: speed <= 5, passing, lite, day: lastSky.day, month: sceneMonth(), win, now: sceneNow(), heading, lat: f.y, lon: f.x / COS,
+          names: speed <= 5, passing, lite, frame: stage ? stage.frame : undefined, day: lastSky.day, month: sceneMonth(), win, now: sceneNow(), heading, lat: f.y, lon: f.x / COS,
           stop: near ? signStop(near, tl, f.dir ? r.len - near.d : near.d, r.ghost && mode !== 'year') : null,
         }));
          
@@ -752,7 +760,7 @@
     else if (bs) window.railBoard.open(bs.name, { ghost: bs.ghost, fly: false });
   }
   function closeMenu() { if ($('controls').classList.contains('open')) { $('controls').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').setAttribute('aria-pressed', 'false'); } }
-  function startFollow(t) { closeMenu(); setTimeout(() => emit('follow'), 0); follow = t; away = false; last = { id: t.id, name: t.r.name }; $('hint').style.opacity = 0; lastHud = 0; win = 0; winAuto = !!window.RailScenery; }
+  function startFollow(t) { arrived = ''; closeMenu(); setTimeout(() => emit('follow'), 0); follow = t; away = false; last = { id: t.id, name: t.r.name }; $('hint').style.opacity = 0; lastHud = 0; win = 0; winAuto = !!window.RailScenery; }
    
   let likeBig = true;
   function rideOn(t) { startFollow(t); if (likeBig && innerWidth >= 1000 && innerHeight >= 640) setBig(true); }
@@ -797,7 +805,7 @@
   $('wideBtn').onclick = wide; $('unfollowBtn').onclick = unfollow;
   if ($('ekiBtn')) $('ekiBtn').onclick = () => { const n = $('ekiBtn').dataset.n, g = !!$('ekiBtn').dataset.g; if (!n || !window.railBoard) return; window.railBoard.open(n, { ghost: g, fly: true }); };
    
-  function unfollow() { follow = null; away = false; target = null; emit('follow'); }
+  function unfollow() { arrived = ''; follow = null; away = false; target = null; emit('follow'); }
   function goAway() { if (!tied()) return; away = true; lastHud = 0; emit('follow'); }    
   function comeBack() { if (follow) { away = false; lastHud = 0; emit('follow'); return true; } const t = last && trains.find(x => x.id === last.id); if (t) rideOn(t); return !!t; }
    
@@ -1015,6 +1023,12 @@
       return null;
     },
      
+    setStage(s, w) { stage = s; hostWin = w || window; nextFrame(); },
+    get rideInfo() { if (!follow) return null; const t = follow, tl = t.r.runs[t.dir].of(t.i), nx = tl[t.k + 1], d = new Date(simNow + 9 * 3600e3);
+      return { id: t.id, away, name: t.r.name, clock: pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()), end: tl[tl.length - 1].name, now: t.stopped ? (nx ? `${tl[t.k].name} に停車中` : `終点 ${tl[t.k].name}`) : `${tl[t.k].name} → ${nx.name}` }; },
+    get arrived() { return arrived; },
+    flipWin() { $('sideBtn').click(); },
+     
     riding() { return tied() ? { t: follow, win, speed, era: mode === 'year' ? year : 0 } : null; },
      
     secTo(d) {
@@ -1043,5 +1057,5 @@
     $('aboutScale').textContent = `作り込みの量:この画面には、${routes.length} の系統(いまの列車と、ありし日の列車。地下鉄も含む)と、1日あたり ${perDay.toLocaleString('ja-JP')} 本ぶんのダイヤが入っています。車窓と線路の横顔は、全系統の線路に沿って 100m ごと(延べ ${Math.round(km / 100) * 100 >= 1000 ? '約' + (Math.round(km / 100) * 100).toLocaleString('ja-JP') : Math.round(km)} km、約${(pts / 1e4).toFixed(1)}万地点)に、左右の土地利用 14 か所と標高 17 か所を国のメッシュデータから拾って作りました(値にして${man(pts * 31)}個)。人の手で1つずつ描いたものではなく、プログラムと AI(Claude)で組み立てています。`;
   } catch (e) { fail('about', e); }
   addEventListener('resize', resize); resize(); view.z = baseZ; view.cy = homeCy();
-  requestAnimationFrame(frame);
+  nextFrame();
 })();

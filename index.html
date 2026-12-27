@@ -150,6 +150,11 @@ span.km:empty { display: none; }
 #follow .row { margin-top: 10px; justify-content: flex-start; }
 
 #follow.big { width: auto; right: var(--gutter-r); z-index: 2; display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 22px; }
+#winBtns { position: relative; height: 0; z-index: 2; }
+#winBtns > span { position: absolute; right: 8px; top: 20px; display: flex; gap: 6px; } #winBtns > span[hidden] { display: none; }
+#winBtns > span button { min-height: 32px; padding: 3px 11px; font-size: 13px; border: 0; border-radius: 10px; background: rgba(28, 23, 18, .74); color: #fff; }
+#winBtns > span button:hover { background: rgba(28, 23, 18, .92); }
+#winAway { position: absolute; left: 0; right: 0; display: grid; place-content: center; justify-items: center; gap: 8px; border-radius: 12px; background: linear-gradient(var(--wash), var(--wash)), var(--panel); color: var(--ink); } #winAway[hidden] { display: none; } #winAway p { margin: 0; }
 #follow.big .f-view { grid-column: 2; grid-row: 1 / 3; }
 #follow.big .row { grid-column: 1; align-self: end; }
 #follow.big #rib { margin-top: 0; }
@@ -420,6 +425,7 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
       <div id="bar"></div>
       <div class="ends"><span id="fFrom"></span><span id="fTo"></span></div>
       <div class="sum" id="fSum"></div>
+      <div id="winBtns" hidden><span><button id="fullBtn">全画面</button><button id="miniBtn">小窓</button></span><div id="winAway" hidden><p>小窓で見ています</p><button id="miniBack">ここにもどす</button></div></div>
       <canvas id="win" aria-label="この列車の窓から見えるはずの風景(土地利用と標高からの絵)"></canvas>
       <div class="scene" id="fScene"></div>
     </div>
@@ -528,3 +534,4 @@ html:not(.touring) #stage:has(#follow.big:not([hidden])) #tourBar .tour-row { di
 <script src="data/yomi.js"></script>
 <script src="diagram.js"></script>
 <script src="sound.js"></script>
+<script src="player.js"></script>

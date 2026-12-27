@@ -30,7 +30,7 @@
 - 「国土数値情報(土地利用細分メッシュデータ)1976年度版」(国土交通省)https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-2021.html を加工して作成
 - 「国土数値情報(500mメッシュ別将来推計人口データ(R6国政局推計))」(国土交通省)https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-mesh500r6.html を加工して作成
 - 「国勢調査 地域メッシュ統計(500mメッシュ)1995〜2020年」(総務省統計局、e-Stat)https://www.e-stat.go.jp/gis/statmap-search?type=1 を加工して作成
-- 「国勢調査」1975・1995〜2025年の市区町村別の人口(総務省統計局、e-Stat)https://www.e-stat.go.jp/stat-search/files?toukei=00200521 を加工して作成。合併した町村の分は、いまの市町村に足しています
+- 「国勢調査」1975・1995〜2025年の市区町村別の人口(総務省統計局、e-Stat)https://www.e-stat.go.jp/stat-search/files?toukei=00200521 を加工して作成。合併した町村の分は、いまの市町村に足しています 乗っているときに出る沿線の1975年の人口は、1995年の地域メッシュ統計の数に、近くの駅がある市町村の人口の比(1975年÷1995年)を掛けた目安です
 - 「国土数値情報(学校データ 2023年度版・市町村役場等及び公的集会施設データ 2022年度版・医療機関データ 2020年度版・駅別乗降客数データ 2025年版)」(国土交通省)https://nlftp.mlit.go.jp/ksj/ を加工して作成
 - 「国土数値情報(行政区域データ)2025年版」(国土交通省)https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html を加工して作成
 - 札幌市「時刻表(地下鉄・市電)」「地下鉄乗車料金・定期料金・区数表等」(CC BY 4.0)https://ckan.pf-sapporo.jp/dataset/st_time :地下鉄の平日の発車時刻と所要時間。加工して使い、時刻の案内には使っていません

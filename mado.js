@@ -15,7 +15,7 @@
   const NOTE = {
     now: '国のデータで、この窓の先、線路から50m〜5kmにある土地です。',
     76: '1976年度の土地利用データで、同じ窓を描き直しています。道は、当時のデータがないので描いていません。線路と地形、木の種類は、いまのデータです。',
-    hito: '窓の景色は、いまのままです。2030年からは国の推計で、いまの傾向が続いた場合の数です。町の将来を決めるものではありません。',
+    hito: '窓の景色は、いまのままです。1975年の点線の棒は、近くの駅がある市町村の人口の増減から計算した目安です。2030年からは国の推計で、いまの傾向が続いた場合の数です。町の将来を決めるものではありません。',
   };
   function era(e) { V.era = e; for (const b of D.querySelectorAll('[data-era]')) b.setAttribute('aria-pressed', b.dataset.era === e); note(); }
   function note() { const p = V.era === 'hito'; $('popBox').hidden = !p; $('kisetsuSeg').hidden = p; $('labelBtn').parentElement.hidden = p; D.classList.toggle('hito', p); gk = ''; $('dataNote').textContent = (snowOff && rail.season === 'natsu' ? '雪で土地が見えないので、夏の窓にしました。' : '') + NOTE[V.era]; kisetsu(); }
@@ -47,18 +47,27 @@
     } else { const p = S.people(R.t, R.win); if (p != null) s = p ? `${WIN[R.win]}の窓の線路ぎわ、500m四方に住む人:${p.toLocaleString('en-US')}人(2020年)` : `${WIN[R.win]}の窓の線路ぎわ、500m四方には、人が住んでいません(2020年)`; }
     const el = $('dataPop'); if (el.textContent !== s) el.textContent = s;
   }
-   
-  const YR = P.sotoYears, J20 = YR.indexOf(2020) + 1; let year = YR.indexOf(2005) + 1;
-  $('popYears').innerHTML = YR.map((y, i) => `<button data-y="${i + 1}"${y > 2020 ? ' class="est"' : ''}><b></b><i></i><span>${i ? '<u>20</u>' + String(y).slice(2) : y}</span></button>`).join('');
+  
+
+  const YR = [1975].concat(P.sotoYears), J20 = YR.indexOf(2020) + 1, two = n => { const k = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / k) * k; }; let year = YR.indexOf(2005) + 1;
+  $('popYears').innerHTML = YR.map((y, i) => `<button data-y="${i + 1}"${y > 2020 ? ' class="est"' : i ? '' : ' class="old"'}><b></b><i></i><span>${i ? `<u>${Math.floor(y / 100)}</u>` + String(y).slice(2) : y}</span></button>`).join('');
   $('popYears').onclick = e => { const b = e.target.closest('button'); if (b) { year = +b.dataset.y; gk = ''; tick(); } };
+  const word = y => y > 2020 ? 'の推計' : y < 1995 ? 'の目安' : '';
   function bars(v) {
     const av = YR.map((y, i) => v.reduce((n, q) => n + q[i + 1], 0) / v.length), m = Math.max(1, ...av);
-    [...$('popYears').children].forEach((b, i) => { const n = av[i] < 1 ? (av[i] ? '1未満' : '0') : Math.round(av[i]).toLocaleString('en-US'); b.children[0].textContent = n; b.children[1].style.height = Math.max(1, av[i] / m * 34) + 'px'; b.setAttribute('aria-pressed', i + 1 === year); b.setAttribute('aria-label', `${YR[i]}年${YR[i] > 2020 ? 'の推計' : ''} ${n}人`); });
-    $('popKey').textContent = YR[year - 1] + '年' + (YR[year - 1] > 2020 ? 'の推計' : ''); $('popKey20').hidden = year === J20;
+    [...$('popYears').children].forEach((b, i) => { const n = av[i] < 1 ? (av[i] ? '1未満' : '0') : (i ? Math.round(av[i]) : two(av[i])).toLocaleString('en-US'); b.children[0].textContent = n; b.children[1].style.height = Math.max(1, av[i] / m * 34) + 'px'; b.setAttribute('aria-pressed', i + 1 === year); b.setAttribute('aria-label', `${YR[i]}年${word(YR[i])} ${n}人`); });
+    $('popKey').textContent = YR[year - 1] + '年' + word(YR[year - 1]); $('popKey20').hidden = year === J20;
+  }
+   
+  const full = new Map();
+  function rows(t) {
+    const a = S.peopleLine(t); if (!a) return null; const c = full.get(a); if (c) return c;
+    const J = window.RAIL_JINKO, TW = window.RAIL_TOWNS, k = (a[a.length - 1][0] || t.r.len) / t.r.len, st = J && TW ? t.r.stops.map(s => { const v = J.t[TW.stations[s.name + '|n'] || TW.stations[s.name + '|g']]; return v && [s.d * k, v[0] / v[1]]; }).filter(Boolean) : [];
+    const o = a.map(q => { let b = 1e9, r = 1; for (const s of st) { const e = Math.abs(s[0] - q[0]); if (e < b) { b = e; r = s[1]; } } return [q[0], q[1] * r, ...q.slice(1)]; }); full.set(a, o); return o;
   }
   let gk = '';
   function near(R) {
-    const a = S.peopleLine(R.t); if (!a) return null;
+    const a = rows(R.t); if (!a) return null;
     const L = R.t.r.len, total = a[a.length - 1][0] || L, d = R.t.d * total / L, half = Math.min(20, total / 2), c0 = Math.max(half, Math.min(total - half, d)), lo = c0 - half, hi = c0 + half;
     return { L, total, d, half, lo, hi, v: a.filter(q => q[0] >= lo - .5 && q[0] <= hi + .5) };
   }
@@ -76,13 +85,7 @@
     const names = t.r.stops.map(q => [X(q.d * total / L), q.name]).filter(q => q[0] >= 0 && q[0] <= w).sort((p, q) => p[0] - q[0]); let end = -9;    
     for (const [x, n] of names) { const z = g.measureText(n).width, x0 = Math.max(0, Math.min(w - z, x - z / 2)); if (x0 < end + 10) continue; g.fillText(n, x0, h - 7); g.fillRect(x, B - 3, 1, 5); end = x0 + z; }
   }
-   
-  function machi(R) {
-    const TW = window.RAIL_TOWNS, d = R.t.d; if (!TW || !window.railBoard || !window.railBoard.jinko) return;
-    let n = '', b = 1e9; for (const s of R.t.r.stops) { const t = TW.stations[s.name + '|n'] || TW.stations[s.name + '|g'], e = Math.abs(s.d - d); if (t && e < b) { b = e; n = t; } }
-    window.railBoard.jinko(n, $('popTown'), `いちばん近い駅がある${n}に住む人の数`);
-  }
-  function tick() { const R = rail.riding(); if (!open || !R) return; if (R.t.r.kind === 'subway') { show(open); return; } if (open === 'ahead') ahead(R); else { data(R); if (V.era === 'hito') { graph(R); machi(R); } } }
+  function tick() { const R = rail.riding(); if (!open || !R) return; if (R.t.r.kind === 'subway') { show(open); return; } if (open === 'ahead') ahead(R); else { data(R); if (V.era === 'hito') graph(R); } }
   setInterval(() => {
     const R = rail.riding(), sub = !R || R.t.r.kind === 'subway'; $('aheadBtn').hidden = $('dataBtn').hidden = sub; if (sub && R && open) show(open);
     if (!R && open) show(open); tick();

@@ -33,10 +33,8 @@
     const h = horizon(Math.atan2(y, x), Math.asin(z), d, lat, lon);
     return { alt: h.alt, az: h.az, frac: (1 - Math.cos(lg - Ls)) / 2 };    
   }
-  
-
-  function skyDay(now) { const n = Math.floor(((now || 0) + 9 * 3600000) / 86400000), r = hash(n, 77), type = r < .1 ? 0 : r < .24 ? 1 : r < .54 ? 2 : r < .83 ? 3 : 4; return { n, type, veil: type === 4 ? 1 : 0, shade: [0, .3, .8, 1, 0][type] }; }
-  function light(o) { const L = light0(o); L.wx = skyDay(o.now); return L; }
+   
+  function light(o) { const L = light0(o); L.wx = window.RailKumo.weather(o); L.lat = o.lat; L.lon = o.lon; return L; }
   function light0(o) {
     if (o.heading == null || o.lat == null) return { day: o.day, sun: null, moon: null, low: 0 };
     const s = sun(o.now, o.lat, o.lon), wa = (o.heading + (o.win === 0 ? -90 : 90)) * Math.PI / 180;
@@ -47,7 +45,7 @@
      
     const dx = Math.cos(s.alt) * Math.sin(sd), dy = Math.cos(m.alt) * Math.sin(s.alt) - Math.sin(m.alt) * Math.cos(s.alt) * Math.cos(sd);
     const moon = { alt: m.alt, da: mda, inView: m.alt > -.03 && Math.abs(mda) < 1.1, frac: m.frac, ang: Math.atan2(-dy, dx) };
-    return { day, sun: { alt: s.alt, da, inView: s.alt > -.05 && Math.abs(da) < 1.1 }, moon, low: s.alt > -.05 ? clamp(1 - s.alt / .35, 0, 1) : 0 };
+    return { day, wa, sun: { alt: s.alt, da, inView: s.alt > -.05 && Math.abs(da) < 1.1 }, moon, low: s.alt > -.05 ? clamp(1 - s.alt / .35, 0, 1) : 0 };
   }
 
    
@@ -61,8 +59,6 @@
 
    
    
-   
-  const quant = (x, n) => Math.round(clamp(x, 0, 1) * n);
   function cloudCols(p) {    
     let top = [255, 254, 250], mid = [216, 226, 242], base = [150, 170, 204];
     const tc = p.tc / 3, aw = p.aw / 3, nw = p.nw / 3, ml = p.ml / 3, mr = p.mr / 2, inv = p.inv / 3;
@@ -79,177 +75,6 @@
     let rim = null, ra = 0;
     if (nw > .3 && mr > 0) { rim = [226, 234, 255]; ra = .6 * mr; } else if (tc > .3) { rim = [255, 242, 216]; ra = .5 * tc * (1 - inv * .6); }
     return { top, mid, base, rim, ra, shd: mix(mid, base, .55) };
-  }
-   
-  function puff(g, x, y, rx, ry, K, sdx, pass, al) {
-    g.save(); g.translate(x, y); g.scale(1, ry / rx); g.globalAlpha = al == null ? 1 : al;
-    let gr;
-    if (pass === 2) {    
-      gr = g.createRadialGradient(0, rx * .1, 0, 0, rx * .1, rx * 1.1);
-      gr.addColorStop(0, rgb(K.shd, .0)); gr.addColorStop(.78, rgb(K.shd, .0)); gr.addColorStop(.93, rgb(K.shd, .2)); gr.addColorStop(1, rgb(K.shd, 0));
-    } else if (pass === 0) {
-      gr = g.createRadialGradient(0, 0, 0, 0, 0, rx);
-      gr.addColorStop(0, rgb(K.shd)); gr.addColorStop(.68, rgb(K.shd)); gr.addColorStop(1, rgb(K.shd, 0));
-    } else {
-      const ox = sdx * rx * .3, oy = -rx * .3, R = rx * 1.02;
-      gr = g.createRadialGradient(ox, oy, 0, ox, oy, R);
-      gr.addColorStop(0, rgb(K.top)); gr.addColorStop(.4, rgb(mix(K.top, K.mid, .18))); gr.addColorStop(.72, rgb(K.mid, .96)); gr.addColorStop(1, rgb(K.mid, 0));
-    }
-    g.fillStyle = gr; g.fillRect(-rx * 1.1, -rx * 1.1, rx * 2.2, rx * 2.2);
-    if (pass === 1 && K.rim) { g.strokeStyle = rgb(K.rim, K.ra); g.lineWidth = Math.max(.6, rx * .07); g.beginPath(); g.arc(0, 0, rx * .94, -Math.PI * .93, -Math.PI * .07); g.stroke(); }
-    g.restore();
-  }
-  function drawPuffs(g, P, K, sdx) {
-    P.sort((a, b) => b.rx - a.rx);
-    g.globalCompositeOperation = 'source-over';
-    for (const p of P) puff(g, p.x, p.y, p.rx, p.ry, K, sdx, 0, p.a);
-    g.globalCompositeOperation = 'source-atop';
-    for (const p of P) puff(g, p.x, p.y, p.rx, p.ry, K, sdx, 1, p.a);
-    g.globalCompositeOperation = 'source-over';
-  }
-   
-   
-  function drawBody(g, w, h, P, K, sdx, base) {
-    P.sort((a, b) => b.rx - a.rx);
-    let top = base; for (const p of P) top = Math.min(top, p.y - p.ry);
-    g.globalCompositeOperation = 'source-over';
-    for (const p of P) { g.save(); g.translate(p.x, p.y); g.scale(1, p.ry / p.rx); g.globalAlpha = p.a == null ? 1 : p.a;
-      const gr = g.createRadialGradient(0, 0, 0, 0, 0, p.rx); gr.addColorStop(0, rgb(K.mid)); gr.addColorStop(.62, rgb(K.mid)); gr.addColorStop(1, rgb(K.mid, 0));
-      g.fillStyle = gr; g.fillRect(-p.rx, -p.rx, p.rx * 2, p.rx * 2); g.restore(); }
-    g.globalCompositeOperation = 'source-atop';
-    const bh = Math.max(4, base - top), vg = g.createLinearGradient(0, top, 0, base);    
-    vg.addColorStop(0, rgb(K.top)); vg.addColorStop(.38, rgb(mix(K.top, K.mid, .45))); vg.addColorStop(.75, rgb(K.mid)); vg.addColorStop(1, rgb(mix(K.mid, K.base, .7)));
-    g.fillStyle = vg; g.fillRect(0, top - 2, w, bh + 4);
-    const lx = w * (.5 + sdx * .26), lg = g.createRadialGradient(lx, top + bh * .3, 0, lx, top + bh * .3, w * .46);    
-    lg.addColorStop(0, rgb(K.top, .6)); lg.addColorStop(1, rgb(K.top, 0)); g.fillStyle = lg; g.fillRect(0, top - 2, w, bh + 4);
-    if (sdx) { const dg = g.createRadialGradient(w * .14, base - bh * .2, 0, w * .14, base - bh * .2, w * .4); dg.addColorStop(0, rgb(K.base, .34)); dg.addColorStop(1, rgb(K.base, 0)); g.fillStyle = dg; g.fillRect(0, top - 2, w, bh + 4); }    
-    P.forEach((p, i) => {    
-      if (p.rx < 2.5) return;
-      const k = i < 3 ? 1.25 : i < 10 ? .8 : .4, ox = p.x + sdx * p.rx * .25, oy = p.y - p.rx * .3;
-      const hg = g.createRadialGradient(ox, oy, 0, ox, oy, p.rx * .85); hg.addColorStop(0, rgb(K.top, .5 * k)); hg.addColorStop(1, rgb(K.top, 0)); g.fillStyle = hg; g.fillRect(p.x - p.rx, p.y - p.rx, p.rx * 2, p.rx * 2);
-      if (i < 10) { const sx = p.x - sdx * p.rx * .3, sy = p.y + p.ry * .5, sg = g.createRadialGradient(sx, sy, 0, sx, sy, p.rx * .7); sg.addColorStop(0, rgb(K.shd, .22 * k)); sg.addColorStop(1, rgb(K.shd, 0)); g.fillStyle = sg; g.fillRect(sx - p.rx, sy - p.rx, p.rx * 2, p.rx * 2); }
-    });
-    if (K.rim) { const rg = g.createLinearGradient(0, top, 0, top + bh * .22); rg.addColorStop(0, rgb(K.rim, K.ra * .55)); rg.addColorStop(1, rgb(K.rim, 0)); g.fillStyle = rg; g.fillRect(0, top - 2, w, bh * .22 + 2); }    
-    g.globalCompositeOperation = 'source-over';
-  }
-   
-  function wavyBase(g, w, h, base, K, depth, rnd) {
-    const N = 40, sw = w / N, ph = rnd() * 6;
-    g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < N; i++) {
-      const off = Math.sin(i * .55 + ph) * h * .012 + Math.sin(i * 1.7 + ph * 2) * h * .006, y0 = base + off;
-      const cut = g.createLinearGradient(0, y0 - h * .1, 0, y0 + h * .02); cut.addColorStop(0, 'rgba(0,0,0,0)'); cut.addColorStop(1, 'rgba(0,0,0,1)');
-      const xa = Math.floor(i * sw), xb = Math.floor((i + 1) * sw); g.fillStyle = cut; g.fillRect(xa, y0 - h * .1, xb - xa, h);    
-    }
-    g.globalCompositeOperation = 'source-atop';
-    const sh = g.createLinearGradient(0, base - h * depth, 0, base); sh.addColorStop(0, rgb(K.base, 0)); sh.addColorStop(.6, rgb(K.base, .2)); sh.addColorStop(1, rgb(K.base, .6));
-    g.fillStyle = sh; g.fillRect(0, base - h * depth, w, h * depth + 2);
-    g.globalCompositeOperation = 'source-over';
-  }
-   
-  function flatBase(g, w, h, base, K, depth) {
-    g.globalCompositeOperation = 'destination-out';
-    const cut = g.createLinearGradient(0, base - h * .1, 0, base + h * .02); cut.addColorStop(0, 'rgba(0,0,0,0)'); cut.addColorStop(1, 'rgba(0,0,0,1)');
-    g.fillStyle = cut; g.fillRect(0, base - h * .1, w, h);
-    g.globalCompositeOperation = 'source-atop';
-    const sh = g.createLinearGradient(0, base - h * depth, 0, base); sh.addColorStop(0, rgb(K.base, 0)); sh.addColorStop(.6, rgb(K.base, .22)); sh.addColorStop(1, rgb(K.base, .62));
-    g.fillStyle = sh; g.fillRect(0, base - h * depth, w, h * depth + 2);
-    g.globalCompositeOperation = 'source-over';
-  }
-  const CUM = [    
-    { a: 1.5, n: 3, hf: .98, wf: .92 },      
-    { a: 2.5, n: 4, hf: .78, wf: .94 },      
-    { a: 2.1, n: 3, hf: .7, wf: .9 },       
-    { a: 3, n: 4, hf: .62, wf: .94 },     
-    { a: 1.8, n: 3, hf: .92, wf: .92 }];     
-   
-   
-  function paintCum(g, w, h, rnd, K, sdx, sp) {
-    const base = h * .88, P = [], n = sp.n + 1, span = w * sp.wf, x0 = w * (.5 - sp.wf / 2), pk = .34 + .32 * rnd();
-    for (let k = 0; k < n; k++) {
-      const u = (k + .5) / n, far = Math.abs(u - pk) / Math.max(pk, 1 - pk), hk = h * sp.hf * .9 * (1 - .66 * Math.pow(far, .9)) * (.84 + .16 * rnd());
-      const rx = Math.max(span / n * (.66 + .16 * rnd()), hk * .42), cx = Math.max(x0 + rx, Math.min(x0 + span - rx, x0 + span * u + (rnd() - .5) * span / n * .3)), cy = base - hk * .4;
-      P.push({ x: cx, y: cy, rx: rx * .92, ry: hk * .5 });
-      const m = 8 + (rnd() * 4 | 0);
-      for (let q = 0; q < m; q++) {    
-        const an = -Math.PI * (-.04 + 1.08 * (q + .15 + .7 * rnd()) / m), up = Math.max(0, -Math.sin(an)), cr = Math.min(rx, hk) * (.15 + .2 * rnd() + .1 * up), qx = cx + Math.cos(an) * rx * .8, qy = cy + Math.sin(an) * (hk * .58 - cr * .8);
-        P.push({ x: qx, y: Math.min(qy, base - cr * .6), rx: cr * 1.1, ry: cr });
-      }
-    }
-    drawBody(g, w, h, P, K, sdx, base); flatBase(g, w, h, base, K, .3);
-  }
-  function paintSc(g, w, h, rnd, K, sdx, rows) {    
-     
-    const k2 = { top: mix(K.top, [226, 230, 238], .32), mid: mix(K.mid, [176, 188, 208], .45), base: mix(K.base, [120, 134, 160], .3), shd: mix(K.shd, [140, 152, 176], .4), rim: K.rim, ra: K.ra };
-    const P = [], base = h * .86, ph = rnd() * 6, nb = 12 + (rnd() * 4 | 0);
-    for (let k = 0; k < nb; k++) {    
-      const u = (k + .5) / nb, e = Math.pow(Math.sin(Math.PI * u), .7) * (.78 + .22 * Math.sin(u * 9 + ph)) * .93 + .07, rx = w / nb * (.55 + 1.5 * Math.sin(Math.PI * u) + .5 * rnd()), ry = h * (.3 + .1 * rnd()) * e;
-      P.push({ x: w * (.04 + .92 * u), y: base - ry * .9 + Math.sin(u * 4 + ph) * h * .03, rx: Math.max(rx, ry * 1.6), ry, a: .5 + .5 * e });
-    }
-    drawBody(g, w, h, P, k2, sdx, base);
-    g.globalCompositeOperation = 'source-atop';
-    const nR = 3 + (rows > 1 ? 0 : 1);
-    for (let r = 0; r < nR; r++) {    
-      const yy = h * (.2 + .6 * (r + .5) / nR), p2 = rnd() * 6;
-      for (let k = 0; k < 9; k++) {
-        const u = (k + .5) / 9, x = w * (.06 + .88 * u) + (rnd() - .5) * w * .04, y = yy + Math.sin(u * 5 + p2) * h * .035, rx = w * (.07 + .06 * rnd()), ry = h * (.045 + .02 * rnd());
-        g.save(); g.translate(x, y + ry * 1.5); g.scale(1, ry / rx);    
-        let gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, rgb(k2.shd, .34)); gr.addColorStop(1, rgb(k2.shd, 0)); g.fillStyle = gr; g.fillRect(-rx, -rx, rx * 2, rx * 2); g.restore();
-        g.save(); g.translate(x, y - ry * .3); g.scale(1, ry / rx);    
-        gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, rgb(k2.top, .62)); gr.addColorStop(1, rgb(k2.top, 0)); g.fillStyle = gr; g.fillRect(-rx, -rx, rx * 2, rx * 2); g.restore();
-      }
-    }
-    g.globalCompositeOperation = 'source-over';
-    wavyBase(g, w, h, base, k2, .35, rnd);
-    g.globalCompositeOperation = 'destination-in';    
-    const ed = g.createLinearGradient(0, 0, w, 0); for (let q = 0; q <= 8; q++) { const u = q / 8 * .3, v = q / 8, a = v * v * (3 - 2 * v); ed.addColorStop(u, `rgba(0,0,0,${a})`); ed.addColorStop(1 - u, `rgba(0,0,0,${a})`); } g.fillStyle = ed; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
-  }
-  function paintCi(g, w, h, rnd, K) {    
-     
-    g.lineCap = 'butt';    
-    const col = mix(K.top, [255, 255, 255], .3), nS = 3 + (rnd() * 2 | 0);
-    for (let s = 0; s < nS; s++) {
-      const x0 = w * (.05 + .25 * rnd()), y0 = h * (.2 + .5 * rnd()), len = w * (.45 + .45 * rnd()), bend = (rnd() - .4) * h * .6, N = 30, B = 11;
-      for (let bI = 0; bI < B; bI++) {
-        const dy = (rnd() - .5) * h * .13, dx = (rnd() - .5) * len * .12, lf = .55 + .45 * rnd(), wid = h * (.07 + .08 * rnd()), drift = rnd() * h * .35, ab = .06 + .06 * rnd();
-        for (let i = 0; i < N; i++) {
-          const t0 = i / N * lf, t1 = (i + 1) / N * lf, f = i / N, env = Math.pow(Math.sin(Math.PI * Math.min(1, f * 1.2 + .02)), .6) * (1 - f * .55);
-          const p0 = { x: x0 + dx + len * t0, y: y0 + dy + bend * Math.sin(t0 * 2.2) + t0 * h * .15 + f * f * drift }, p1 = { x: x0 + dx + len * t1, y: y0 + dy + bend * Math.sin(t1 * 2.2) + t1 * h * .15 + (f + 1 / N) * (f + 1 / N) * drift };
-          g.strokeStyle = rgb(bI % 3 === 0 ? mix(col, K.mid, .35) : col, ab * env); g.lineWidth = Math.max(.8, wid * (1 - f * .85)); g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
-        }
-      }
-    }
-  }
-  function paintHz(g, w, h, rnd, K, sdx) {    
-    const P = [], base = h * .86, n = 34;
-    for (let k = 0; k < n; k++) {
-      const u = (k + .5) / n, e = .45 + .55 * Math.sin(Math.PI * (u * 3 % 1)) * (.6 + .4 * Math.sin(u * 7.3)), rx = w / n * (1.1 + 1.2 * rnd()), ry = h * (.2 + .35 * rnd()) * e;
-      P.push({ x: w * u, y: base - ry * .7, rx: Math.max(rx, ry * 1.5), ry, a: .9 });
-    }
-    drawPuffs(g, P, K, sdx); flatBase(g, w, h, base, K, .3);
-    g.globalCompositeOperation = 'destination-in'; const ed = g.createLinearGradient(0, 0, w, 0); ed.addColorStop(0, 'rgba(0,0,0,0)'); ed.addColorStop(.06, 'rgba(0,0,0,1)'); ed.addColorStop(.94, 'rgba(0,0,0,1)'); ed.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = ed; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
-  }
-  const ASPECT = { cum: v => CUM[v].a, sc: v => [5.6, 4.6][v], ci: v => [4.8, 5.8][v], hz: () => 10 };
-  function bakeCloud(kind, v, hpx, p, sdx, W) {    
-    const bk = bakeFn(); if (!bk) return null;
-    const K = cloudCols(p), key = [p.tc, p.aw, p.nw, p.ml, p.mr, p.inv, sdx].join('.');
-    const paint = (g, w, h, rnd) => {
-      if (kind === 'cum') { g.save(); g.translate(w / 2, h * .88); g.scale(.84, .84); g.translate(-w / 2, -h * .88); paintCum(g, w, h, rnd, K, sdx, CUM[v]); g.restore(); }    
-      else if (kind === 'sc') paintSc(g, w, h, rnd, K, sdx, v ? 1 : 2);
-      else if (kind === 'ci') paintCi(g, w, h, rnd, K);
-      else paintHz(g, w, h, rnd, K, sdx);
-    };
-    return bk('cl-' + kind, v, hpx * 1.5, ASPECT[kind](v), key, paint);
-  }
-
-   
-  function cumulus(c, x, y, w, h, n, seed, lit, shade, a, dx) {
-    const bx = [], bw = [], bh = [];
-    for (let k = 0; k < n; k++) { const u = (k + .5) / n, bell = 1 - (2 * u - 1) * (2 * u - 1) * .6; bx.push(x + (u - .5) * w * .8); bw.push(w * (.2 + .1 * hash(seed, 70 + k))); bh.push(h * (.45 + .55 * bell) * (.72 + .28 * hash(seed, 80 + k))); }
-    const path = (lift, shift) => { c.beginPath(); for (let k = 0; k < n; k++) { const t = lift / bh[k], rr = Math.sqrt(Math.max(0, 1 - t * t)); c.ellipse(bx[k] + shift, y - lift, Math.max(1, bw[k] * (lift ? rr * .97 : 1)), Math.max(1, bh[k] - lift), 0, Math.PI, TAU); } };
-    c.fillStyle = rgb(shade, a); path(0, 0); c.fill();
-    c.fillStyle = rgb(lit, a); path(h * .2, dx * w * .02); c.fill();
   }
 
    
@@ -323,14 +148,14 @@
     const key = W + 'x' + H + '.' + hz + '.' + q(f, 1) + (env.lite ? 'L' : 'F') + '.' + ((env.se && env.se.m) || 0) + '.' + q(L.day, 160) + '.' + q(L.low, 80) + '.' +
       (S ? q(S.alt, 400) + '.' + (S.inView ? q(f * Math.tan(S.da), 1) + '.' + q(f * Math.tan(S.alt), 1) : q(S.da, 100)) : 'n') + '.' +
       (Mo ? q(Mo.alt, 300) + '.' + (Mo.inView ? q(f * Math.tan(Mo.da), 1) : q(Mo.da, 100)) + '.' + q(Mo.frac, 60) + '.' + q(Mo.ang, 40) : 'n') + '.' +
-      Math.floor((now + 9 * 3600000) / 86400000) + '.' + (night ? Math.floor(now / 250) : Math.floor(now / 4000));
+      L.wx.n + (night ? '.' + Math.floor(now / 250) : ''), at = window.RailKumo.place(L, env), pn = performance.now();    
     const C = skyCache;
-    if (C.ok && C.key === key && C.cv && C.cv.width === W && C.cv.height === H) { c.drawImage(C.cv, 0, 0); return C.ret; }
+    if (C.ok && C.key === key && (C.at === at || (pn - C.t < 30 && Math.abs(L.wa - C.wa) < .02)) && C.cv && C.cv.width === W && C.cv.height === H) { c.drawImage(C.cv, 0, 0); return C.ret; }
     if (!C.cv || C.cv.width !== W || C.cv.height !== H) { C.cv = document.createElement('canvas'); C.cv.width = W; C.cv.height = H; C.g = C.cv.getContext('2d'); }
     const P = window.RailSceneryParts, m0 = P.bakeStats ? P.bakeStats().misses : 0;
     C.g.clearRect(0, 0, W, H);
     const ret = skyDraw(C.g, W, H, hz, L, env);
-    C.ok = !(P.bakeStats && P.bakeStats().misses !== m0); C.key = key; C.ret = ret;    
+    C.ok = ret.ok && !(P.bakeStats && P.bakeStats().misses !== m0); C.key = key; C.at = at; C.t = pn; C.wa = L.wa; C.ret = ret;    
     c.drawImage(C.cv, 0, 0);
     return ret;
   }
@@ -345,10 +170,10 @@
     if (S) { top = ramp(deg, ZEN); bot = ramp(deg, HOR); } else { const d = L.day; top = tri(d, [6, 11, 24], [34, 44, 100], [104, 164, 222]); bot = tri(d, [18, 30, 52], [226, 156, 126], [222, 236, 244]); }
     top = mix(top, [30, 48, 96], ml * .45); bot = mix(bot, [60, 80, 130], ml * .5);
      
-    const wx = L.wx || skyDay(now), mS = (env.se && env.se.m) || new Date(now + 9 * 3600000).getUTCMonth() + 1, dw = L.day * (1 - tw * .7);
+    const wx = L.wx, mS = (env.se && env.se.m) || new Date(now + 9 * 3600000).getUTCMonth() + 1, dw = L.day * (1 - tw * .7);
     const TS = mS === 4 || mS === 5 ? [[126, 166, 210], .5, [234, 238, 238], .55] : mS >= 6 && mS <= 9 ? [[62, 134, 212], .4, [222, 238, 244], .5] : mS >= 10 && mS <= 11 ? [[46, 98, 184], .5, [214, 228, 242], .4] : [[108, 156, 214], .5, [238, 240, 244], .5];
     top = mix(top, TS[0], TS[1] * dw); bot = mix(bot, TS[2], TS[3] * dw);
-    if (wx.veil) { top = mix(mix(top, [166, 182, 204], .78 * L.day), [96, 88, 124], tw * .3); bot = mix(bot, [224, 228, 232], .7 * dw); }
+    if (wx.veil) { const v = wx.veil; top = mix(mix(top, [166, 182, 204], .78 * L.day * v), [96, 88, 124], tw * .3 * v); bot = mix(bot, [224, 228, 232], .7 * dw * v); }
     bot = mix(bot, [238, 243, 249], .22 * L.day * (1 - tw));               
      
     const g0 = c.createLinearGradient(0, 0, 0, hz);
@@ -381,7 +206,7 @@
     }
 
      
-    const sv = (S || L.day < .5 ? sm((-deg - 3) / 7) * (1 - .7 * ml) : 0) * (wx.veil ? .4 : 1);
+    const sv = (S || L.day < .5 ? sm((-deg - 3) / 7) * (1 - .7 * ml) : 0) * (1 - .6 * wx.veil);
     if (sv > .3 && ml < .22 && nw > .8) {
       const wd = W * 1.5, hd = hz * .36, sp = bakeMilky(wd, hd);
       if (sp) { c.save(); c.globalAlpha = Math.min(.9, sv * (1 - ml * 3.2)); c.translate(W * .56, hz * .4); c.rotate(-.6); c.drawImage(sp, -wd / 2, -hd / 2, wd, hd); c.restore(); }
@@ -408,8 +233,8 @@
     let xs = W / 2;
     if (S && S.inView) {
       const x = W / 2 + f * Math.tan(S.da), y = hz - f * Math.tan(S.alt), low = L.low, red = clamp(1 - deg / 5, 0, 1) * low;
-      const col = mix(mix([255, 252, 238], [255, 150, 70], low), [255, 96, 44], red * .7), R = H * (.22 + .34 * low) * (wx.veil ? 1.5 : 1), rd = H * (.018 + .02 * low) / R;
-      if (wx.veil) c.globalAlpha = .62;    
+      const col = mix(mix([255, 252, 238], [255, 150, 70], low), [255, 96, 44], red * .7), R = H * (.22 + .34 * low) * (1 + .5 * wx.veil), rd = H * (.018 + .02 * low) / R;
+      if (wx.veil) c.globalAlpha = 1 - .38 * wx.veil;    
       const gr = c.createRadialGradient(x, y, 0, x, y, R);
       gr.addColorStop(0, rgb(col, .98)); gr.addColorStop(rd * .9, rgb(col, .98)); gr.addColorStop(rd * 1.05, rgb(col, .55 + .2 * low));
       gr.addColorStop(rd * 2.2, rgb(col, .2 + .08 * low)); gr.addColorStop(rd * 5, rgb(col, .08 + .04 * low)); gr.addColorStop(.3, rgb(col, .035 + .04 * low)); gr.addColorStop(1, rgb(col, 0));
@@ -454,63 +279,10 @@
     }
 
      
-     
-    const dayn = wx.n, rg = wx.type;
-    const mo = (env.se && env.se.m) || new Date(now + 9 * 3600000).getUTCMonth() + 1;
-    const winter = mo === 12 || mo <= 3, summer = mo >= 6 && mo <= 9, fall = mo === 10 || mo === 11, spring = mo === 4 || mo === 5;
-    const span = W * 1.5, clouds = [];
-    const addC = (kind, v, d, hpx, key, al, spd) => {
-      const sd = key + 13 * dayn, y = hz * (.1 + .78 * d), x = (((hash(sd, 11) * span + now / 90000 * (6 + 8 * hash(sd, 12)) * (spd == null ? .4 + .6 * (1 - d) : spd)) % span) + span) % span - W * .25;
-      clouds.push({ kind, v, d, y, hpx, x, al, sd, z: kind === 'ci' ? 3 : kind === 'hz' ? 2 : d });
-    };
-    const pool = summer ? [0, 4, 4, 1, 2, 0] : spring ? [1, 2, 3, 2, 1] : fall ? [2, 3, 3, 2] : [3, 3, 2];
-    const grow = summer ? 1.25 : winter ? .85 : fall ? .8 : 1;
-    let nCum = rg === 2 ? 3 + (hash(dayn, 78) * 3 | 0) : rg === 3 ? 5 + (hash(dayn, 79) * 2 | 0) : 0;
-    if (fall) nCum = Math.ceil(nCum * .6); if (lite) nCum = Math.min(nCum, 3);
-    for (let i = 0; i < nCum; i++) {
-      const sd = i * 7 + 3 + 31 * dayn;
-      const d = rg === 3 ? .46 + .16 * hash(sd, 60) + .0 * i : Math.pow((i + .2 + .6 * hash(sd, 60)) / nCum, .62) * .9;
-      const s = 1 - .72 * d, v = pool[(hash(sd, 61) * pool.length) | 0];
-      if (winter) { addC('sc', hash(sd, 62) < .5 ? 0 : 1, d, H * (.12 + .06 * hash(sd, 63)) * (.3 + .7 * s) * 1.3, 100 + i, .85); continue; }
-      const hc = H * (.15 + .1 * hash(sd, 63)) * (.3 + .7 * s) * grow * (v === 0 ? 1.7 : v === 4 ? 1.45 : v === 3 ? .85 : 1);
-      const dd = rg === 3 ? d + (i - nCum / 2) * .0 : d; addC('cum', v, dd, hc, i, .94 - .3 * dd);
-      if (rg === 3) clouds[clouds.length - 1].x = (((i + .5) / nCum * span * .96 + hash(sd, 11) * span * .1 + now / 90000 * 9) % span + span) % span - W * .25;    
-    }
-    const nCi = rg === 0 ? 1 : rg === 1 ? 3 + (hash(dayn, 80) * 3 | 0) : rg === 2 ? 1 + (hash(dayn, 80) * 2 | 0) : (hash(dayn, 80) * 2 | 0);
-    for (let i = 0, N = Math.min(lite ? 2 : 9, nCi + (fall || winter ? 1 : 0)); i < N; i++) { const sd = 200 + i; addC('ci', hash(sd + dayn, 81) < .5 ? 0 : 1, .05 + .3 * hash(sd + dayn, 82), H * (.1 + .07 * hash(sd + dayn, 83)), 200 + i, (.5 + .35 * hash(sd + dayn, 84)) * (rg === 0 ? .6 : 1), 1.4); }
-    if (rg > 0) for (let i = 0; i < (lite ? 2 : 3); i++) addC('hz', i % 2, .995, H * (.032 + .02 * hash(dayn + i, 88)), 400 + i, .55, .2);
-    if (rg === 4 && !lite) {    
-      for (let i = 0; i < 6; i++) { const sd = i * 5 + 17 * dayn; addC('sc', i % 2, .06 + .82 * (i + hash(sd, 64) * .6) / 6, H * (.3 - .036 * i) * (.8 + .4 * hash(sd, 65)), 500 + i, .34, .6); }
-    }
-    clouds.sort((p, q) => q.z - p.z);    
-    const bakedLite = bakeFn() ? true : false;
-    for (const q of clouds) {
-      const dxn = (q.x - xs) / (W * .7), nearF = S && facing > -.2 ? Math.exp(-dxn * dxn * 1.6) * sm(facing * 1.6 + .5) : 0, near = q.kind === 'ci' ? Math.max(nearF, S && facing > -.4 ? .45 * sm(facing * 1.6 + .6) : 0) : nearF;
-      const tc = tw * near, aw = tw * (1 - near);
-      let mr = 0;
-      if (Mo && ml > .05) mr = Math.exp(-((q.x - xm) * (q.x - xm) + (q.y - ym) * (q.y - ym)) / (W * .3 * W * .3)) * Mo.frac;
-      const p = { tc: quant(tc, 3), aw: quant(aw, 3), nw: quant(nw, 3), ml: quant(ml * 1.6, 3), mr: nw > .3 ? quant(mr, 2) : 0, inv: quant(1 - sm((deg + 2) / 5), 3) };
-      const sdr = S ? clamp(Math.sin(S.da) * 1.5, -1, 1) : .5, sdx = Math.abs(sdr) < .25 ? 0 : 1, flip = sdr < -.25 || (Math.abs(sdr) < .25 && hash(q.sd, 17) < .5);
-      const v = q.kind === 'cum' ? q.v : q.v, sp = bakeCloud(q.kind, v, q.hpx, p, sdx, W);
-      const a = q.al * (1 - (q.kind === 'ci' ? .7 : .3) * nw);
-      if (sp) {
-        const hpx = q.hpx * (q.kind === 'hz' ? 1 : 1), w = hpx * sp.width / sp.height, by = q.y;    
-        c.globalAlpha = clamp(a, 0, 1);
-        if (flip) { c.save(); c.translate(q.x, 0); c.scale(-1, 1); c.drawImage(sp, -w / 2, by - hpx * .88, w, hpx); c.restore(); }
-        else c.drawImage(sp, q.x - w / 2, by - hpx * .88, w, hpx);
-        c.globalAlpha = 1;
-      } else if (q.kind === 'cum' || q.kind === 'sc') {    
-        let lit = [255, 255, 255], shade = [190, 205, 228];
-        lit = mix(lit, [255, 200, 150], tc * .85); shade = mix(shade, [232, 118, 96], tc * .9);
-        lit = mix(lit, [214, 196, 218], aw * .55); shade = mix(shade, [128, 118, 160], aw * .8);
-        lit = mix(lit, mix([44, 56, 92], [96, 110, 150], ml), nw); shade = mix(shade, mix([20, 28, 52], [50, 62, 100], ml), nw);
-        lit = mix(lit, hor, q.d * .5); shade = mix(shade, hor, q.d * .6);
-        cumulus(c, q.x, q.y, q.hpx * 2.4, q.hpx, 4 + (hash(q.sd, 16) * 3 | 0), q.sd, lit, shade, a, S ? Math.sign(Math.sin(S.da)) * near : 0);
-      }
-    }
+    const ok = window.RailKumo.paint(c, W, hz, L, env, { cloudCols, S, Mo, deg, facing, tw, nw, ml, xs, xm, ym, hor });
 
      
-    return { top, bot: hor, air: S ? mix(hor, [150, 170, 205], .1 * (1 - nw)).map((v, i) => v * (.95 + .05 * nw)) : tri(L.day, [14, 22, 40], [150, 120, 150], [206, 222, 232]) };
+    return { ok, top, bot: hor, air: S ? mix(hor, [150, 170, 205], .1 * (1 - nw)).map((v, i) => v * (.95 + .05 * nw)) : tri(L.day, [14, 22, 40], [150, 120, 150], [206, 222, 232]) };
   }
    
    

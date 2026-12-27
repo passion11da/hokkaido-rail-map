@@ -553,8 +553,8 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     const moonA = L.moon && L.moon.alt > 0 ? clamp(L.moon.frac, 0, 1) * (.6 + .4 * Math.min(1, L.moon.alt * 3)) : 0;
     const nTint = mix([24, 37, 66], [38, 57, 100], moonA);    
      
-    const wx = L.wx || { type: 0, veil: 0, shade: 0 }, warmA = L.sun && !wx.veil ? L.low * day * (.5 + .3 * clamp(-Math.cos(L.sun.da) + .4, 0, 1)) : 0;
-    const dayCol = col => { let r = col[0], g = col[1], b = col[2]; if (wx.veil) { const m = (r + g + b) / 3 * .97; r += (m - r) * .16; g += (m - g) * .16; b += (m + 6 - b) * .16; } if (warmA > .01) { r += (Math.min(255, r * 1.1 + 8) - r) * warmA; g += (g * .93 - g) * warmA; b += (b * .68 - b) * warmA; } return [r, g, b]; };
+    const wx = L.wx || { type: 0, veil: 0, shade: 0 }, warmA = L.sun ? (1 - wx.veil) * L.low * day * (.5 + .3 * clamp(-Math.cos(L.sun.da) + .4, 0, 1)) : 0;
+    const dayCol = col => { let r = col[0], g = col[1], b = col[2]; if (wx.veil) { const m = (r + g + b) / 3 * .97; const v = .16 * wx.veil; r += (m - r) * v; g += (m - g) * v; b += (m + 6 - b) * v; } if (warmA > .01) { r += (Math.min(255, r * 1.1 + 8) - r) * warmA; g += (g * .93 - g) * warmA; b += (b * .68 - b) * warmA; } return [r, g, b]; };
     const lit = (col, keep = 0) => tri(day, mix(col, nTint, .7 - keep * .2 - moonA * (.05 + .1 * keep)), mix(col, [84, 70, 122], .46), dayCol(col));
     const side = (o.win === 0) !== (t.dir === 1) ? 0 : 1;           
     const fwd = (o.win === 0 ? 1 : -1) * (t.dir ? -1 : 1);             
@@ -617,7 +617,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     c.fillStyle = rgb(farSea ? hzc : air(lit(ground('w', se, 0, 0)), 30)); c.fillRect(0, hz, W, H - hz);
 
      
-    const lightKey = o.month + '.' + Math.round(day * 8) + '.' + Math.round(U.sunX(L) * 2) + '.' + Math.round(L.low * 3) + '.' + (L.moon && L.moon.alt > 0 && L.moon.frac > .3 ? 1 : 0) + '.' + (wx.veil ? 'v' : warmA > .05 ? Math.round(warmA * 4) : 0);
+    const lightKey = o.month + '.' + Math.round(day * 8) + '.' + Math.round(U.sunX(L) * 2) + '.' + Math.round(L.low * 3) + '.' + (L.moon && L.moon.alt > 0 && L.moon.frac > .3 ? 1 : 0) + '.' + (wx.veil > .1 ? 'v' + Math.round(wx.veil * 3) + '.' : '') + (warmA > .05 ? Math.round(warmA * 4) : 0);
     const env = { f, se, lit, air, night, day, L, W, H, hz, lite: !!o.lite, lightKey, now: o.now, lat: o.lat, lon: o.lon };    
     if (P.birds && !o.lite) P.birds(c, env);    
      
@@ -627,7 +627,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
     const shadeA = o.lite ? 0 : wx.shade * clamp((day - .5) * 2, 0, 1) * (1 - L.low * .7) * (se.snow ? .6 : .72);    
     const veOf = z => 1 + .5 * clamp((z - 300) / 700, 0, 1);
     const useLayers = !o.lite && !o.still, q50 = v => Math.round(v * 50), qc = a => (a[0] / 3 | 0) + ',' + (a[1] / 3 | 0) + ',' + (a[2] / 3 | 0);
-    const farKey = useLayers ? [t.r.id, eraNow(), side, fwd, W, H, hz, Math.round(f), se.m, lightKey, q50(day), q50(L.low), q50(bk), q50(sx), q50(moonA), qc(SK.air), qc(SK.bot), calm ? 1 : 0, XD ? 1 : 0, wx.n].join('|') : '';
+    const farKey = useLayers ? [t.r.id, eraNow(), side, fwd, W, H, hz, Math.round(f), se.m, lightKey, q50(day), q50(L.low), q50(bk), q50(sx), q50(moonA), qc(SK.air), qc(SK.bot), calm ? 1 : 0, XD ? 1 : 0, wx.n, Math.round(wx.shade * 12)].join('|') : '';
      
     const HZD = t.r.kind === 'subway' ? null : getHorizon(t.r.id), H0 = HZD && HZD.n > 1 ? hzHere(HZD, t.d) : null;
     let wa = 0;

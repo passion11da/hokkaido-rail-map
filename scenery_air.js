@@ -11,18 +11,19 @@
    
    
    
-  function blockAmt(k, m) {
+  function blockAmt(k, m, e) {
     const winter = m === 12 || m <= 3, rare = m === 11 || m === 4;
     if (!winter && !rare) return 0;
     const day = Math.floor(k / 6), snowy = hash(day, 7770) < (winter ? .45 : .12);
     const p = winter ? (snowy ? .7 : .25) : (snowy ? .5 : .0);
-    if (hash(k, 7771) >= p) return 0;
-    const r = hash(k, 7772), a = r < .35 ? .28 : r < .75 ? .62 : 1;
+    if (!p) return 0;
+    const on = sm((p * (1 - .72 * (e || 0)) - hash(k, 7771)) / .05 + .5); if (on <= 0) return 0;    
+    const r = hash(k, 7772), a = on * (r < .35 ? .28 : r < .75 ? .62 : 1);
     return rare ? Math.min(a, .5) : a;
   }
-  function snowAmount(tj, m) {
+  function snowAmount(tj, m, e) {
     const x = tj / BLK, kk = Math.round(x), s = sm((tj - kk * BLK) / FADE + .5);
-    const a0 = blockAmt(kk - 1, m), a1 = blockAmt(kk, m);
+    const a0 = blockAmt(kk - 1, m, e), a1 = blockAmt(kk, m, e);
     return a0 + (a1 - a0) * s;
   }
 
@@ -111,7 +112,7 @@
     return base;
   }
 
-  P.airInfo = (nowMs, month) => ({ snow: snowAmount(nowMs + JST, month), dustDay: hash(Math.floor((nowMs + JST) / DAY), 7790) < .2 });    
+  P.airInfo = (nowMs, month, e) => ({ snow: snowAmount(nowMs + JST, month, e), dustDay: hash(Math.floor((nowMs + JST) / DAY), 7790) < .2 });    
 
    
   P.air = (R, mode) => {
@@ -125,7 +126,7 @@
     const dayIdx = Math.floor(tj / DAY), hr = (tj % DAY) / HOUR, ln = R.landNear, dom = new Date(tj).getUTCDate();
     const auto = !forced;
     if (auto || forced.startsWith('snow')) {
-      snow = auto ? snowAmount(tj, m) : forced === 'snow1' ? .28 : forced === 'snow2' ? .62 : forced === 'snow3' ? 1 : Math.max(snowAmount(tj, m), .62);
+      snow = auto ? snowAmount(tj, m, R.L && R.L.wx ? R.L.wx.E : 0) : forced === 'snow1' ? .28 : forced === 'snow2' ? .62 : forced === 'snow3' ? 1 : Math.max(snowAmount(tj, m, R.L && R.L.wx ? R.L.wx.E : 0), .62);
     }
     if (auto || forced === 'leaves') {
       const aut = m === 10 || (m === 11 && dom <= 10), blk = Math.floor(tj / (3 * HOUR)), on = aut && hash(blk, 7810) < (m === 10 ? .5 : .3);
@@ -142,7 +143,7 @@
       if (forced) dust = 1;
       else if ((m === 12 || m <= 2) && hr < 11 && hash(dayIdx, 7790) < .2) {
         const alt = R.L && R.L.sun ? R.L.sun.alt : -1;
-        dust = sm(alt / .04) * sm((.27 - alt) / .05) * (1 - clamp(snowAmount(tj, m) * 12, 0, 1));
+        dust = sm(alt / .04) * sm((.27 - alt) / .05) * (1 - clamp(snowAmount(tj, m, R.L && R.L.wx ? R.L.wx.E : 0) * 12, 0, 1));
       }
     }
      

@@ -54,7 +54,9 @@ html.lm-open #stage > #tourBar { display: flex !important; }
 #tourBar .tour-cap:empty { display: none; }
 #tourBar .tour-next { display: flex; gap: 8px; margin-bottom: 8px; animation: rise var(--t) ease-out; }
 #tourBar .tour-next button { font: 700 14px/1.2 var(--body); padding: 12px 16px; background: var(--sheet); color: var(--ink); box-shadow: var(--shadow-card); white-space: nowrap; }
-#tourBar .tour-next button:first-child { background: var(--lamp); color: var(--on-lamp, #fff); }
+#tourBar .tour-next button:first-child, #tourBar .tour-next .asa { background: var(--lamp); color: var(--on-lamp, #fff); }
+#tourBar .tour-next button[hidden] { display: none; }
+#tourBar .tour-next .asa { order: -1; }
 @media (max-width: 440px) { #tourBar .tour-next button { font-size: 13px; padding: 12px 11px; } }
 #tourBar .tour-cap span { display: inline-block; }
 #tourBar .tour-row { display: flex; align-items: center; gap: 0; padding: 4px 6px; flex-wrap: nowrap; }
@@ -81,7 +83,10 @@ html.lm-open #stage > #tourBar { display: flex !important; }
     for (const [label, act] of [['なくなった線の列車に乗る', () => scene('c')], ['駅をさがす', () => { offer(false); cancel(); const q = $('q'); if (q) q.focus(); }]]) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', safe(act)); next.appendChild(b);
     }
-    function offer(on) { if (next.hidden === !on) return; next.hidden = !on; place(); }
+     
+    const asa = document.createElement('button'); asa.type = 'button'; asa.textContent = '朝の列車を見る'; asa.hidden = true; asa.className = 'asa'; next.appendChild(asa);
+    asa.addEventListener('click', safe(() => { offer(false); cancel(); R.setTime('07:30'); say('朝7時30分の列車です。光を押すと乗れます', 'hint', SEC.hint); }));
+    function offer(on, yoru) { if (on) { asa.hidden = !yoru; next.firstChild.hidden = !!yoru; } if (next.hidden === !on) return; next.hidden = !on; place(); }
     const BTN = [
       ['tour', 'おまかせ', '0', 'おまかせ(手を離しても、ゆっくりめぐる)'],
       ['a', '眺める', '1', '眺める(いまの北海道の全体)'],
@@ -289,7 +294,7 @@ html.lm-open #stage > #tourBar { display: flex !important; }
       R.setMode('overlay');
       if (real) R.now();
       if (isNight()) { R.setTime(NIGHT_TIME); say('夕方6時40分の眺めです', 'scene'); }
-      else say('いま、北海道を走っている列車です', 'scene');
+      else say(Math.abs(R.state.ms - Date.now()) < 90e3 ? 'いま、北海道を走っている列車です' : 'この時刻に、北海道を走っている列車です', 'scene');
       later(SEC.nextCaption * 1000 * api.scale, () => { if (alive(my)) say('光を押すと、その列車を追いかけます', 'scene', tourOn ? 0 : SEC.hint * api.scale); });
     }
     async function goBack(my, msPerYear) {    
@@ -575,7 +580,10 @@ html.lm-open #stage > #tourBar { display: flex !important; }
     applyHash().then(used => {
       if (used) return;
        
-      setTimeout(safe(() => { if (!active && !tourOn && !R.state.follow && !capText) say('動く光が列車です。押すと乗れます(青は、いまはない線)', 'hint', SEC.hint); }), 1200);
+      setTimeout(safe(() => { if (!active && !tourOn && !R.state.follow && !capText) {
+        if (R.trains.filter(rideable).length < 5) { say('夜中なので、走っている列車がほとんどありません', 'hint', SEC.hint); offer(true, true); }
+        else say('動く光が列車です。押すと乗れます(青は、いまはない線)', 'hint', SEC.hint);
+      } }), 1200);
     }).catch(() => {});
   }
 })();

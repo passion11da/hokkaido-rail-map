@@ -138,6 +138,7 @@
   }
 
    
+  const hako = () => jitsu() === '函館市企業局';    
   const jitsu = () => { const l = cur.facts && cur.facts.lines || []; return !l.length ? '' : l.every(x => x === '函館市電') ? '函館市企業局' : l.every(x => /^(南北線|東西線|東豊線)$/.test(x)) ? '札幌市交通局' : ''; };
   function render() {
     if (!cur) return;
@@ -186,7 +187,7 @@
       if (F.n) {
         const parts = KIND_ORDER.filter(k => F.byKind[k]).map(k => `${KIND[k] || '普通'} ${F.byKind[k]}`);
         txt.push(cur.ghost ? `${still ? 'なくなった区間の列車は' : 'ありし日は'}、1日におよそ ${F.n} 本${still ? 'でした' : 'の列車が止まりました'}(推定)。`
-          : jitsu() ? `平日の公開されている時刻をもとに走らせていて、1日におよそ ${F.n} 本が止まります。`
+          : jitsu() ? `${hako() ? '' : '平日の'}公開されている時刻をもとに走らせていて、1日におよそ ${F.n} 本が止まります。`
           : `推定のダイヤで、1日におよそ ${F.n} 本が止まります${parts.length > 1 ? `(${parts.join('・')})` : ''}。`);    
       }
       const r0 = window.RAIL_EKI_2011 && RAIL_EKI_2011[cur.name], r1 = window.RAIL_EKI_RIDERS && RAIL_EKI_RIDERS[cur.name], num = n => n.toLocaleString('en-US');
@@ -218,7 +219,7 @@
     noon(rows);
     const allGhost = rows.length ? rows.every(t => t.ghost) : cur.ghost;
     q('.b-era').textContent = allGhost ? 'ありし日のダイヤ(推定)。いまは列車は来ません。行き先は、なくなった区間の端までです'
-      : jitsu() ? `${jitsu()}が公開している平日の時刻で走らせています。時刻の案内ではないので、間隔だけを出します` : '推定のダイヤです。実際の時刻とは違います';
+      : jitsu() ? `${jitsu()}が公開している${hako() ? '' : '平日の'}時刻で走らせています。時刻の案内ではないので、間隔だけを出します` : '推定のダイヤです。実際の時刻とは違います';
   }
 
    

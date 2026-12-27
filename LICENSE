@@ -2,11 +2,6 @@ MIT License
 
 Copyright (c) 2026 passion11da
 
-This license applies to the program files of this repository
-(index.html, okikata.html, and the *.js files outside the data/ folder).
-The files in the data/ folder are derived from the data listed in README.md
-and are provided under the terms of each original source (see README.md).
-
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights

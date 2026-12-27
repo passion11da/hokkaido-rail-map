@@ -51,6 +51,9 @@
     return { ...R, im, lu };
   })() : null;
   const HIST = window.RAIL_HISTORY || null;    
+   
+  let dayK = '', dayN = null; const DAYS = D.days || { h: [], s: [] };
+  function setDay(ms) { const n = Math.floor((ms / 1000 + 9 * 3600) / 86400); if (n === dayN) return; dayN = n; const d = new Date(n * 864e5), k = d.toISOString().slice(0, 10).replace(/-/g, ''), w = d.getUTCDay(); dayK = DAYS.s.includes(k) ? 's' : DAYS.h.includes(k) || w === 0 || w === 6 ? 'h' : ''; }
   const routes = D.routes.concat(HIST ? HIST.routes : []).map((r, ri) => {
     const g = decode(r.p), cum = new Float64Array(g.n);
     for (let i = 1; i < g.n; i++) cum[i] = cum[i - 1] + Math.hypot(g.X[i] - g.X[i - 1], g.Y[i] - g.Y[i - 1]) * KM;
@@ -60,26 +63,33 @@
      
     let spd = r.speed;
     if (r.minutes) { const run = r.minutes * 60 - (stops.length - 2) * dwell - (stops.length - 1) * K.pen; if (run > 60) spd = len / run * 3600; }
-    const runs = [0, 1].map(dir => {
+    const mk = r => [0, 1].map(dir => {    
       const st = dir ? stops.map(s => ({ name: s.name, d: len - s.d })).reverse() : stops;
       const tl = [{ name: st[0].name, d: st[0].d, arr: 0, dep: 60 }];
-      const A = r.at && r.at[dir] && r.at[dir].length === st.length ? r.at[dir] : null;    
-      if (A) for (let i = 1; i < st.length; i++) { const e = i === st.length - 1, w = 60 + A[i]; tl.push({ name: st[i].name, d: st[i].d, arr: e ? w : w - dwell, dep: e ? w + 45 : w }); }
+      const fits = x => x && x.length === st.length, A = r.at && fits(r.at[dir]) ? r.at[dir] : null;    
+      const table = A => { const o = [tl[0]]; for (let i = 1; i < st.length; i++) { const e = i === st.length - 1, w = 60 + A[i]; o.push({ name: st[i].name, d: st[i].d, arr: e ? w : w - dwell, dep: e ? w + 45 : w }); } return o; };
+      if (A) tl.push(...table(A).slice(1));
       else for (let i = 1; i < st.length; i++) {
         const arr = tl[i - 1].dep + (st[i].d - st[i - 1].d) / spd * 3600 + K.pen;
         tl.push({ name: st[i].name, d: st[i].d, arr, dep: arr + (i < st.length - 1 ? dwell : 45) });
       }
       const pick = v => Array.isArray(v) ? v[dir] : v;    
       const first = hm(pick(r.first) || '06:00'), last = hm(pick(r.last) || '21:30'), n = pick(r.count), deps = [];
-      const gap = n > 1 ? (last - first) / (n - 1) : 0;
+      let gap = n > 1 ? (last - first) / (n - 1) : 0, off = dir ? gap * .45 : 0;
+       
+      if (off > 2700 && last + off > 84600) { off = Math.min(off, 5400); gap = (last - first - off) / (n - 1); }
       if (r.dep) for (const s of r.dep[dir] || []) deps.push(hm(s) - 60);    
       else for (let i = 0; i < n; i++) {
         const j = (rnd(ri * 1000 + dir * 500 + i) - .5) * Math.min(gap * .5, 600);
-        deps.push(first + gap * i + (dir ? gap * .45 : 0) + j);
+        deps.push(first + gap * i + off + j);
       }
-      return { tl, dur: tl[tl.length - 1].dep, deps };
+       
+      const T = r.att && r.att[dir], P = T && T.i.length === deps.length && T.p.every(fits) ? T.p.map(table) : null, tls = P && T.i.map(q => P[q]);
+      return { tl, dur: Math.max(...(P || [tl]).map(x => x[x.length - 1].dep)), deps, of: i => tls ? tls[i] : tl };
     });
-    return { ...r, g, cum, len, stops, runs, K, ghost: r.kind === 'ghost' };
+    const base = mk(r), alt = r.alt ? Object.fromEntries(Object.entries(r.alt).map(([k, v]) => [k, mk({ ...r, ...v })])) : null;
+    const o = { ...r, g, cum, len, stops, K, base, ghost: r.kind === 'ghost' };
+    return Object.defineProperty(o, 'runs', { enumerable: true, get: () => alt && alt[dayK] || base });
   });
 
   function at(route, d, out) {
@@ -152,7 +162,7 @@
     return r.era === 'now' ? true : r.show === 'era' ? false : mode !== 'now';
   };
   function compute(s) {
-    const out = [];
+    setDay(simNow); const out = [];
     for (const r of routes) {
       if (!routeOn(r)) continue;
       for (let dir = 0; dir < 2; dir++) {
@@ -161,7 +171,7 @@
           let t = s - run.deps[i];
           if (t < 0) t += DAY;
           if (t > run.dur) continue;
-          const tl = run.tl; let k = 0;
+          const tl = run.of(i); if (t > tl[tl.length - 1].dep) continue; let k = 0;
           while (k < tl.length - 1 && t >= tl[k + 1].arr) k++;
           let d, stopped = t < tl[k].dep || k === tl.length - 1, v = 0;    
           if (stopped) d = tl[k].d;
@@ -171,7 +181,7 @@
             const u2 = Math.min(1, u + 1 / T);
             v = (tl[k + 1].d - tl[k].d) * (ease(u2, T) - ease(u, T)) * 3600;
           }
-          const dd = dir ? r.len - d : d, tr = { id: r.id + '/' + dir + '/' + i, r, dir, i, t, k, d: dd, stopped, v, x: 0, y: 0 };
+          const dd = dir ? r.len - d : d, tr = { id: r.id + '/' + dir + '/' + i + (r.alt ? dayK : ''), r, dir, i, t, k, d: dd, stopped, v, x: 0, y: 0 };
           at(r, dd, tr);
           out.push(tr);
         }
@@ -565,7 +575,7 @@
     const f = $('follow');
     rideBar();
     if (!tied()) { f.hidden = true; focus.x = focus.y = 0; return; }
-    const t = follow, r = t.r, tl = r.runs[t.dir].tl, dep = s - t.t;
+    const t = follow, r = t.r, tl = r.runs[t.dir].of(t.i), dep = s - t.t;
     const first = f.hidden; f.hidden = false; f.classList.toggle('is-ghost', r.ghost && !era); if (first) setTimeout(fitCards, 0);
     $('fKind').textContent = era ? kindOf(r).label + `(${year}年ごろ)` : r.ghost ? 'ありし日の列車' + (r.y1 ? `(${r.y1}年ごろまで)` : '(2005年ごろ)') : r.K.label;
     $('fName').textContent = r.name;
@@ -741,7 +751,8 @@
     if (hit && !(bs && bd + 5 < best)) startFollow(hit);
     else if (bs) window.railBoard.open(bs.name, { ghost: bs.ghost, fly: false });
   }
-  function startFollow(t) { setTimeout(() => emit('follow'), 0); follow = t; away = false; last = { id: t.id, name: t.r.name }; $('hint').style.opacity = 0; lastHud = 0; win = 0; winAuto = !!window.RailScenery; }
+  function closeMenu() { if ($('controls').classList.contains('open')) { $('controls').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').setAttribute('aria-pressed', 'false'); } }
+  function startFollow(t) { closeMenu(); setTimeout(() => emit('follow'), 0); follow = t; away = false; last = { id: t.id, name: t.r.name }; $('hint').style.opacity = 0; lastHud = 0; win = 0; winAuto = !!window.RailScenery; }
   function setSpeed(v) { speed = v; emit('speed'); for (const [id, x] of [['sp1', 1], ['sp60', 60], ['sp600', 600]]) $(id).setAttribute('aria-pressed', String(x === v)); }
   $('sp1').onclick = () => setSpeed(1); $('sp60').onclick = () => setSpeed(60); $('sp600').onclick = () => setSpeed(600);
   if ($('nowMini')) $('nowMini').onclick = () => $('nowBtn').click();
@@ -774,8 +785,9 @@
   }
   $('yearPlay').onclick = () => playTimer ? stopPlay() : playYears();
   $('pickBtn').onclick = () => {
-    const c = trains.filter(t => !t.r.K.city && !t.stopped); if (!c.length) return;
-    startFollow(c[Math.floor(Math.random() * c.length)]);
+    const pick = () => { const c = trains.filter(t => !t.r.K.city && !t.stopped); if (c.length) startFollow(c[Math.floor(Math.random() * c.length)]); return !!c.length; };
+    if (pick()) return;
+    window.rail.setTime('07:30'); setTimeout(pick, 200);    
   };
   $('sideBtn').onclick = () => { win = 1 - win; winAuto = false; lastHud = 0; };
   $('bigBtn').onclick = () => setBig(!$('follow').classList.contains('big'));
@@ -797,7 +809,7 @@
   function setBig(b) { setTimeout(() => emit('big'), 0); $('follow').classList.toggle('big', !!b); fitCards(); $('bigBtn').textContent = b ? '車窓を小さく' : '車窓を大きく'; }
    
   $('menuBtn').onclick = e => { if (!tucked()) { unfold(); return; } const o = $('controls').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(o)); e.currentTarget.setAttribute('aria-pressed', String(o)); };
-  cv.addEventListener('pointerdown', () => { if ($('controls').classList.contains('open')) { $('controls').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').setAttribute('aria-pressed', 'false'); } });
+  cv.addEventListener('pointerdown', closeMenu);
    
   let lastTouch = performance.now();
   const wideScreen = () => innerWidth > 640 && innerHeight > 520;    
@@ -893,10 +905,11 @@
         if (!routeOn(r)) continue;
         for (let dir = 0; dir < 2; dir++) {
           const run = r.runs[dir], k = run.tl.findIndex(x => x.name === name); if (k < 0) continue;
-          const e = run.tl[k], last = k === run.tl.length - 1, stay = last ? 0 : e.dep - e.arr;
+          const last = k === run.tl.length - 1;
           for (let i = 0; i < run.deps.length; i++) {
+            const e = run.of(i)[k], stay = last ? 0 : e.dep - e.arr;
             let w = (run.deps[i] + (last ? e.arr : e.dep) - s) % DAY; if (w < 0) w += DAY;
-            out.push({ wait: w, sec: (s + w) % DAY, arrive: last, here: !last && w <= stay, to: run.tl[run.tl.length - 1].name, from: run.tl[0].name, name: r.name, kind: r.kind, ghost: r.ghost, route: r.id, id: r.id + '/' + dir + '/' + i });
+            out.push({ wait: w, sec: (s + w) % DAY, arrive: last, here: !last && w <= stay, to: run.tl[run.tl.length - 1].name, from: run.tl[0].name, name: r.name, kind: r.kind, ghost: r.ghost, route: r.id, id: r.id + '/' + dir + '/' + i + (r.alt ? dayK : '') });
           }
         }
       }
@@ -1002,7 +1015,7 @@
     riding() { return tied() ? { t: follow, win, speed, era: mode === 'year' ? year : 0 } : null; },
      
     secTo(d) {
-      if (!follow) return null; const r = follow.r, tl = r.runs[follow.dir].tl, x = follow.dir ? r.len - d : d; let k = 0; while (k < tl.length - 2 && x > tl[k + 1].d) k++;
+      if (!follow) return null; const r = follow.r, tl = r.runs[follow.dir].of(follow.i), x = follow.dir ? r.len - d : d; let k = 0; while (k < tl.length - 2 && x > tl[k + 1].d) k++;
       const T = tl[k + 1].arr - tl[k].dep, q = (x - tl[k].d) / (tl[k + 1].d - tl[k].d || 1); let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (ease(m, T) < q) a = m; else b = m; }
       return tl[k].dep + a * T - follow.t;
     },
@@ -1022,7 +1035,7 @@
 
    
   try {
-    let km = 0, pts = 0, perDay = 0; for (const r of routes) { km += r.len; pts += Math.floor(r.len / .1) + 1; perDay += r.runs[0].deps.length + r.runs[1].deps.length; }
+    let km = 0, pts = 0, perDay = 0; for (const r of routes) { km += r.len; pts += Math.floor(r.len / .1) + 1; perDay += r.base[0].deps.length + r.base[1].deps.length; }
     const man = n => n >= 1e4 ? '約' + Math.round(n / 1e4).toLocaleString('ja-JP') + '万' : Math.round(n).toLocaleString('ja-JP');
     $('aboutScale').textContent = `作り込みの量:この画面には、${routes.length} の系統(いまの列車と、ありし日の列車。地下鉄も含む)と、1日あたり ${perDay.toLocaleString('ja-JP')} 本ぶんのダイヤが入っています。車窓と線路の横顔は、全系統の線路に沿って 100m ごと(延べ ${Math.round(km / 100) * 100 >= 1000 ? '約' + (Math.round(km / 100) * 100).toLocaleString('ja-JP') : Math.round(km)} km、約${(pts / 1e4).toFixed(1)}万地点)に、左右の土地利用 14 か所と標高 17 か所を国のメッシュデータから拾って作りました(値にして${man(pts * 31)}個)。人の手で1つずつ描いたものではなく、プログラムと AI(Claude)で組み立てています。`;
   } catch (e) { fail('about', e); }

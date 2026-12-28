@@ -43,7 +43,7 @@
     if (se.snow) { col = [246, 248, 251]; keep = 1; a = .85; }
     else if (th.wood) col = mix([64, 92, 56], [96, 116, 64], th.r3);
     else { col = mix(se.late ? [150, 134, 90] : se.spring ? [128, 168, 76] : se.grass, [92, 108, 62], .25 + .5 * th.r3); if (se.autumn && th.r1 > .35) col = mix(col, [150, 130, 80], .4); }
-    c.fillStyle = rgb(air(lit(col, keep), th.dk), a); c.beginPath(); c.ellipse(th.x, y - hh * .4, w, hh, 0, 0, 6.3); c.fill();
+    c.fillStyle = rgb(air(lit(col, keep), th.dk), a); c.beginPath(); if (se.snow) c.ellipse(th.x, y + .5, w, hh * .8, 0, Math.PI, Math.PI * 2); else c.ellipse(th.x, y - hh * .4, w, hh, 0, 0, 6.3); c.fill();    
   }
 
    

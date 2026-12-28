@@ -17,12 +17,14 @@
     76: '1976年度の土地利用データで、同じ窓を描き直しています。道は、当時のデータがないので描いていません。線路と地形、木の種類は、いまのデータです。',
     hito: '窓の景色は、いまのままです。1975年の点線の棒は、近くの駅がある市町村の人口の増減から計算した目安です。2030年からは国の推計で、いまの傾向が続いた場合の数です。町の将来を決めるものではありません。',
   };
-  function era(e) { V.era = e; for (const b of D.querySelectorAll('[data-era]')) b.setAttribute('aria-pressed', b.dataset.era === e); note(); }
+  function era(e) {
+    if (e === 'now' && snowOff) { snowOff = false; if (rail.season === 'natsu') rail.setSeason(''); }    
+    V.era = e; for (const b of D.querySelectorAll('[data-era]')) b.setAttribute('aria-pressed', b.dataset.era === e); note(); }
   function note() { const p = V.era === 'hito'; $('popBox').hidden = !p; $('kisetsuSeg').hidden = p; $('labelBtn').parentElement.hidden = p; D.classList.toggle('hito', p); gk = ''; $('dataNote').textContent = (snowOff && rail.season === 'natsu' ? '雪で土地が見えないので、夏の窓にしました。' : '') + NOTE[V.era]; kisetsu(); }
   for (const b of D.querySelectorAll('[data-era]')) b.onclick = () => { if (b.dataset.era !== 'now' && !rail.season && (rail.sceneMonth === 12 || rail.sceneMonth <= 3)) { snowOff = true; rail.setSeason('natsu'); } era(b.dataset.era); };
    
   const kisetsu = () => { for (const b of D.querySelectorAll('[data-kisetsu]')) b.setAttribute('aria-pressed', b.dataset.kisetsu === (rail.season || '')); };
-  for (const b of D.querySelectorAll('[data-kisetsu]')) b.onclick = () => { rail.setSeason(b.dataset.kisetsu); note(); };
+  for (const b of D.querySelectorAll('[data-kisetsu]')) b.onclick = () => { snowOff = false; rail.setSeason(b.dataset.kisetsu); note(); };
   $('labelBtn').onclick = () => { labels = !labels; V.data = labels; $('labelBtn').setAttribute('aria-pressed', labels); };
 
   const pct = v => Math.round(v * 100), WIN = ['左', '右'];
@@ -83,7 +85,7 @@
     g.font = '11px ' + st.fontFamily; g.fillStyle = ink; g.textBaseline = 'middle'; { const r = X(d) < 70; g.textAlign = r ? 'right' : 'left'; g.fillText(`${Math.round(m).toLocaleString('en-US')}人`, r ? w : 0, 7); g.textAlign = 'left'; }
     g.globalAlpha = .4; g.fillRect(0, B, w, 1); g.globalAlpha = 1; g.fillStyle = ink; { const x = X(d); g.fillRect(x - .5, T - 2, 1, B - T + 2); g.beginPath(); g.moveTo(x - 5, T - 8); g.lineTo(x + 5, T - 8); g.lineTo(x, T - 1); g.fill(); }
     const names = t.r.stops.map(q => [X(q.d * total / L), q.name]).filter(q => q[0] >= 0 && q[0] <= w).sort((p, q) => p[0] - q[0]); let end = -9;    
-    for (const [x, n] of names) { const z = g.measureText(n).width, x0 = Math.max(0, Math.min(w - z, x - z / 2)); if (x0 < end + 10) continue; g.fillText(n, x0, h - 7); g.fillRect(x, B - 3, 1, 5); end = x0 + z; }
+    for (const [x, n] of names) { const z = textW(n, pxOf(g)), x0 = Math.max(0, Math.min(w - z, x - z / 2)); if (x0 < end + 10) continue; g.fillText(n, x0, h - 7); g.fillRect(x, B - 3, 1, 5); end = x0 + z; }
   }
   function tick() { const R = rail.riding(); if (!open || !R) return; if (R.t.r.kind === 'subway') { show(open); return; } if (open === 'ahead') ahead(R); else { data(R); if (V.era === 'hito') graph(R); } }
   setInterval(() => {

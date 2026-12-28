@@ -361,7 +361,7 @@ html.lm-open.lm-tight #follow .now { display: none !important; }
       for (let i = 0; i < list.length; i++) {
         const k = list[i], cy = top + (i + .5) * step;
         if (k.rot) { c.save(); c.translate(x, cy); c.rotate(Math.PI / 2); c.fillText(k.t, 0, 0); c.restore(); }
-        else if (k.t.length > 1) { const w = c.measureText(k.t).width; c.save(); c.translate(x, cy); if (w > px) c.scale(px / w, 1); c.fillText(k.t, 0, 0); c.restore(); }
+        else if (k.t.length > 1) { const w = textW(k.t, pxOf(c)); c.save(); c.translate(x, cy); if (w > px) c.scale(px / w, 1); c.fillText(k.t, 0, 0); c.restore(); }
         else if (k.sm) c.fillText(k.t, x + px * .14, cy - px * .14);
         else c.fillText(k.t, x, cy);
       }
@@ -407,7 +407,7 @@ html.lm-open.lm-tight #follow .now { display: none !important; }
         const rec = { s, x, y: y0, r, cl, kana: kanas[i], track: 0, box: [x - hw, bot - 1 - hgt, x + hw, bot] };
         if (rec.kana) rec.kbox = [x + hw + 1.5, bot - kanaH(rec.kana), x + hw + 1.5 + KANA, bot];
         if (s.e < NOW) {
-          mc.font = font(400, F.year); const w = mc.measureText(upTo(s.e)).width + 4;
+          mc.font = font(400, F.year); const w = textW(upTo(s.e), pxOf(mc)) + 4;
           for (let k = 0; k < 3; k++) { rec.ybox = [x - w / 2, y0 + 8 + k * 12, x + w / 2, y0 + 8 + k * 12 + F.year + 2]; if (!placed.some(b => hits(b, rec.ybox))) break; }
           placed.push(rec.ybox);
         }
@@ -421,7 +421,7 @@ html.lm-open.lm-tight #follow .now { display: none !important; }
         const rec = St[i]; let row = 0, deepest = 0;
         const mine = [];
         for (const x of rec.s.x) {
-          const label = x.name + (num(x.e, NOW) < NOW ? (APPROX ? '(いまはない)' : ' 〜' + x.e) : ''), w = mc.measureText(label).width;
+          const label = x.name + (num(x.e, NOW) < NOW ? (APPROX ? '(いまはない)' : ' 〜' + x.e) : ''), w = textW(label, pxOf(mc));
           let box, ly;
           for (;; row++) { ly = rec.y + DIAG + row * ROWH; box = [rec.x + DIAG + 4, ly - 8, rec.x + DIAG + 6 + w, ly + 8]; if (row > 10 || !placed.some(b => hits(b, box))) break; }
           mine.push(box); deepest = Math.max(deepest, ly); Xl.push({ rec, x, ly, box, label, name: x.name, v: 1 }); row++;
@@ -442,7 +442,7 @@ html.lm-open.lm-tight #follow .now { display: none !important; }
          
         const lead = B.st[0].d > .05 ? 1 : 0, bs0 = scaleOf(lead ? [{ d: 0 }].concat(B.st) : B.st, SUB, 0);
         const bs = { xs: bs0.xs.slice(lead), long: bs0.long.slice(lead) }, fx = fromRec.x;
-        mc.font = font(500, F.x); const nameW = mc.measureText(B.name).width;
+        mc.font = font(500, F.x); const nameW = textW(B.name, pxOf(mc));
         let nH = 0; for (const s of B.st) nH = Math.max(nH, cells(s.n).length * sstep, kanaH(kanaOf(s.n) && cells(kanaOf(s.n))));
         const x0 = fx - nameW - 14, x1 = fx + bs.xs[bs.xs.length - 1] + 20;
         let row = 0; while (rows[row] && rows[row].some(([a, b]) => a < x1 && x0 < b)) row++;
@@ -465,7 +465,7 @@ html.lm-open.lm-tight #follow .now { display: none !important; }
       }
        
       let loopW = 0;
-      if (L.loop && St.length > 1) { mc.font = font(500, F.loop); loopW = mc.measureText(LOOPTXT).width + 22; }
+      if (L.loop && St.length > 1) { mc.font = font(500, F.loop); loopW = textW(LOOPTXT, pxOf(mc)) + 22; }
        
       let minX = Infinity, maxX = -Infinity, maxY = y0 + depth;
       for (const r of St) { minX = Math.min(minX, r.box[0]); maxX = Math.max(maxX, (r.kbox || r.box)[2]); }

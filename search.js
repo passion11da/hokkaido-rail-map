@@ -361,7 +361,7 @@ ${slot ? '' : '#searchBox { left: max(16px, env(safe-area-inset-left, 0px)); top
       ripple(s.lon, s.lat, s.ghost);
       await frames(2); if (my !== token) return;
        
-      if (window.railBoard && window.railBoard.open(s.name, { ghost: !!s.ghost, fly: false })) { closeCard(); return; }
+      if (window.railBoard && window.railBoard.open(s.name, { ghost: !!s.ghost, fly: false })) { reset(); return; }
       const ids = new Set(s.routes);
       const n = rail.trains.filter(t => ids.has(t.r.id)).length;
       const y = yomiOf(s.name), nm = y ? `${s.name}(${y})` : s.name;

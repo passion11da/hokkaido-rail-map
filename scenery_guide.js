@@ -111,7 +111,7 @@
     if (!it || a < .01) return;
     const fs = Math.round(clamp(H * .068, 15, 23)), fs2 = Math.max(12, Math.round(fs * .76)), x = (gb ? gb.x : 0) + Math.max(12, W * .018), y = (gb ? gb.y + gb.h : H) - fs * .8, sub = it[1] && W > 420;
     c.save(); c.globalAlpha = a; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(12,24,40,.66)'; c.fillStyle = 'rgba(255,255,255,.98)';
-    const put = (s, z, w, yy) => { c.font = `${w} ${z}px ${FONT}`; const m = c.measureText(s).width, mx = (gb ? gb.w : W) - Math.max(24, W * .036); if (m > mx) c.font = `${w} ${Math.floor(z * mx / m)}px ${FONT}`; c.lineWidth = z * .26; c.strokeText(s, x, yy); c.fillText(s, x, yy); };
+    const put = (s, z, w, yy) => { c.font = `${w} ${z}px ${FONT}`; const m = textW(s, z), mx = (gb ? gb.w : W) - Math.max(24, W * .036); if (m > mx) c.font = `${w} ${Math.floor(z * mx / m)}px ${FONT}`; c.lineWidth = z * .26; c.strokeText(s, x, yy); c.fillText(s, x, yy); };
     put(it[0], fs, 600, sub ? y - fs2 * 1.45 : y); if (sub) put(it[1], fs2, 400, y);
     c.restore();
   };

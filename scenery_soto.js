@@ -37,7 +37,7 @@
       c.strokeStyle = 'rgba(12,24,40,.5)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, yb); c.lineTo(x, y); c.stroke();
       c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, yb); c.lineTo(x, y); c.stroke();
       c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 3.2, 0, 7); c.fill(); c.strokeStyle = 'rgba(12,24,40,.7)'; c.lineWidth = 1; c.stroke();
-      const put = (s, yy, wt, z, col) => { c.font = `${wt} ${z}px ${FONT}`; const mx = wide / ks.length - 6, m = c.measureText(s).width; if (m > mx) c.font = `${wt} ${Math.max(9, Math.floor(z * mx / m))}px ${FONT}`; c.strokeStyle = 'rgba(12,24,40,.72)'; c.lineWidth = z * .28; c.strokeText(s, x, yy); c.fillStyle = col; c.fillText(s, x, yy); };
+      const put = (s, yy, wt, z, col) => { c.font = `${wt} ${z}px ${FONT}`; const mx = wide / ks.length - 6, m = textW(s, z); if (m > mx) c.font = `${wt} ${Math.max(9, Math.floor(z * mx / m))}px ${FONT}`; c.strokeStyle = 'rgba(12,24,40,.72)'; c.lineWidth = z * .28; c.strokeText(s, x, yy); c.fillStyle = col; c.fillText(s, x, yy); };
       put(l1, y0, 400, Math.round(fs * .84), 'rgba(255,255,255,.92)'); put(l2, y1, 700, fs, '#fff'); if (l3) put(l3, y2, 500, Math.round(fs * .86), '#ffe08a');
     });
     c.restore();
@@ -50,7 +50,7 @@
   };
    
   P.sotoTag = (c, name, x, y, W, H) => {
-    const fs = Math.round(clamp(H * .05, 12.5, 16)); c.save(); c.font = `600 ${fs}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; const m = c.measureText(name).width / 2; x = clamp(x, m + 6, W - m - 6);
+    const fs = Math.round(clamp(H * .05, 12.5, 16)); c.save(); c.font = `600 ${fs}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; const m = textW(name, fs) / 2; x = clamp(x, m + 6, W - m - 6);
     c.lineJoin = 'round'; c.strokeStyle = 'rgba(12,24,40,.66)'; c.lineWidth = fs * .28; c.strokeText(name, x, y); c.fillStyle = 'rgba(255,255,255,.98)'; c.fillText(name, x, y); c.restore();
   };
 })();

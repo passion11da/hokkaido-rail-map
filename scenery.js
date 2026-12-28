@@ -573,6 +573,8 @@ const TILE_MIN = { paddy: 30, wood: 22 };
      
     let XD = xtra(t.r.id); if (XD && XD.n < sc.n - 2) XD = null;
     const urbAt = XD ? (i, k) => XD.urb(ci(i), side, k) : null;
+     
+    const urbCap = i => { const m = XD.hc || (XD.hc = new Map()), q = Math.round(i / 5) * 5, key = q * 2 + side; let v = m.get(key); if (v === undefined) { let n = 0; for (let a = -15; a <= 15; a++) for (let k = 0; k < 7; k++) if (XD.urb(ci(q + a), side, k) === 'H') n++; v = n <= 3 ? 6 : n <= 6 ? 10 : n <= 12 ? 14 : 99; m.set(key, v); } return v; };
     const elevE = (i, j) => sc.elev[ci(i) * 17 + 1 + side * 8 + j];
      
     const es = sc.es || (sc.es = {}), elevFar = (i, j) => { const a = ci(i), q = (a * 8 + j) * 2 + side; let v = es[q]; if (v !== undefined) return v; const r = j === 3 ? 3 : j === 4 ? 7 : 9; let t = 0, w = 0; for (let d = -r; d <= r; d++) { const u = r + 1 - Math.abs(d); t += u * elevE(a + d, j); w += u; } v = t / w; if (elevE(a, j) <= 0) v = Math.min(v, elevE(a, j)); return es[q] = v; };
@@ -700,7 +702,8 @@ const TILE_MIN = { paddy: 30, wood: 22 };
         for (let q = 0; q < xs.length; q++) { const zs = se.snowline + 110 * (hash(is[q], j + 40) - .5); c.lineTo(xs[q], Math.max(-2, py(zs, km, veOf(zs)))); }
         c.lineTo(xs[xs.length - 1], -2); c.closePath();
         if (o.lite) c.fillStyle = rgb(mix(lit([240, 244, 250], 1), airCol, h1 * .75));
-        else { const gs = c.createLinearGradient(0, top, 0, Math.max(top + 2, py(se.snowline, km, veOf(se.snowline)))); gs.addColorStop(0, rgb(mix(lit([248, 250, 255], 1), airCol, h1 * .7))); gs.addColorStop(1, rgb(mix(lit([188, 204, 236], 1), airCol, h1 * .6))); c.fillStyle = gs; }    
+        else { const gs = c.createLinearGradient(0, top, 0, Math.max(top + 2, py(se.snowline, km, veOf(se.snowline)))), fr = j - 5; gs.addColorStop(0, rgb(mix(mix(lit([248, 250, 255], 1), airCol, h1 * .7), rc, .1 + .16 * fr))); gs.addColorStop(.6, rgb(mix(mix(lit([214, 224, 244], 1), airCol, h1 * .6), rc, .16 + .2 * fr))); gs.addColorStop(1, rgb(mix(mix(lit([188, 204, 236], 1), airCol, h1 * .6), rc, .3 + .28 * fr)));    
+          c.fillStyle = gs; }    
         c.fill();
       }
       if (!o.lite && j !== 7 && xs.length > 1) {    
@@ -1467,7 +1470,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
              
             const dk = Math.max(dN + (dF - dN) * r2, cls === 'w' ? .024 + .012 * r1 : ub === 'K' ? .03 + .01 * r1 : ub === 'H' || ub === 'F' || ub === 'P' ? .05 + .03 * r1 : ub === 'D' ? .03 : 0), x = px(i - .5 + r1, dk); if (x < -80 || x > W + 80) continue;
             if (!type) { if (r3 < .1) type = 'tree'; else if (cls === 'f' && r3 < .16 && !se.snow && o.month >= 7 && o.month <= 10) type = 'roll'; else if (cls === 'f' && r3 > .93 && !se.snow && o.month >= 5 && o.month <= 10) type = 'cow'; else if (cls === 'f' && r3 > .975) type = 'barn'; }
-            if (type) { const th = { type, sp: type === 'tree' && cls === 'w' && MD ? P.mapSpecies(MD, i, side, k, hash(i * 7 + j, 1291)) : '', x, dk, y: gY(r1, dk), r1, r2, r3, key: i * 7 + j }; if (type === 'house' && ub) th.urb = ub; things.push(th); }    
+            if (type) { const th = { type, sp: type === 'tree' && cls === 'w' && MD ? P.mapSpecies(MD, i, side, k, hash(i * 7 + j, 1291)) : '', x, dk, y: gY(r1, dk), r1, r2, r3, key: i * 7 + j }; if (type === 'house' && ub) { th.urb = ub; if (ub === 'H') th.cap = urbCap(i); } things.push(th); }    
           }
         }
         if ((ub === 'H' || ub === 'D') && k >= 1 && k <= 2 && !o.lite && hash(i, k + 1960) < (ub === 'D' ? .7 : .45)) {    
@@ -1521,15 +1524,15 @@ const TILE_MIN = { paddy: 30, wood: 22 };
       for (const q of labels) {
         const x = W / 2 + f * Math.tan(q.rel), y = hz - f * q.tn * veOf(q.z); if (q.row == null || o.still) q.row = Math.max(gT, y - fs * 1.9);    
         q.row += (Math.max(gT, y - fs * 1.9) - q.row) * .02; const tall = q.tower && y - gT < fs; if (!tall && y - gT < 3) { q.full = false; continue; }    
-        c.font = `700 ${fs}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; const w1 = c.measureText(q.n).width; c.font = `500 ${Math.round(fs * .88)}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; const m = q.tower ? '' : q.z.toLocaleString('en-US') + 'm', w2 = c.measureText(m).width, ww = (w1 + (m ? w2 + 5 : 0)) / 2;
+        c.font = `700 ${fs}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; const w1 = textW(q.n, fs); c.font = `500 ${Math.round(fs * .88)}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; const m = q.tower ? '' : q.z.toLocaleString('en-US') + 'm', w2 = textW(m, Math.round(fs * .88)), ww = (w1 + (m ? w2 + 5 : 0)) / 2, xl = gb ? gb.x : 0, xr = gb ? gb.x + gb.w : W, lx = clamp(x, Math.min(W / 2, xl + ww + 8), Math.max(W / 2, xr - ww - 8));    
          
-        const hit = yy => used.some(u => Math.abs(u[0] - x) < u[1] + ww + (q.full ? 22 : 8) && Math.abs(u[2] - yy) < fs * 1.25); let lv = q.lv || 0, yT = 0, ok = false;
+        const hit = yy => used.some(u => Math.abs(u[0] - lx) < u[1] + ww + (q.full ? 22 : 8) && Math.abs(u[2] - yy) < fs * 1.25); let lv = q.lv || 0, yT = 0, ok = false;
         for (const v of [lv, 1 - lv]) { yT = tall ? gT + v * fs * 1.4 : Math.max(gT, Math.min(q.row, y - fs)) - v * fs * 1.4; if (v && yT < gT) { yT += v * fs * 1.4 * 2; if (y - yT < 3) continue; } if (!hit(yT)) { ok = true; q.lv = v; break; } }
-        if (o.still && !ok) continue; q.full = !ok; if (!ok) { yT = q.yT == null ? yT : q.yT; } else { q.yT = q.yT == null || o.still ? yT : q.yT + (yT - q.yT) * .12; yT = q.yT; used.push([x, ww, yT]); }
+        if (o.still && !ok) continue; q.full = !ok; if (!ok) { yT = q.yT == null ? yT : q.yT; } else { q.yT = q.yT == null || o.still ? yT : q.yT + (yT - q.yT) * .12; yT = q.yT; used.push([lx, ww, yT]); }
         if (q.a <= .01) continue;
         c.globalAlpha = q.a * q.a * (3 - 2 * q.a); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1; if (!tall) { c.beginPath(); c.moveTo(x, y - 2); c.lineTo(x, yT + 5); c.stroke(); }
         c.textBaseline = 'alphabetic'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(18,36,64,.62)'; c.lineWidth = fs * .26; c.fillStyle = 'rgba(255,255,255,.98)';
-        if (m) { c.strokeText(m, x - ww + w1 + 5, yT); c.fillText(m, x - ww + w1 + 5, yT); } c.font = `700 ${fs}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; c.strokeText(q.n, x - ww, yT); c.fillText(q.n, x - ww, yT); c.globalAlpha = 1;
+        if (m) { c.strokeText(m, lx - ww + w1 + 5, yT); c.fillText(m, lx - ww + w1 + 5, yT); } c.textAlign = m ? 'right' : 'center'; const nx = m ? lx - ww + w1 : lx; c.font = `700 ${fs}px "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif`; c.strokeText(q.n, nx, yT); c.fillText(q.n, nx, yT); c.textAlign = 'left'; c.globalAlpha = 1;    
       }
     }
      
@@ -1922,7 +1925,7 @@ const TILE_MIN = { paddy: 30, wood: 22 };
      
     if (S.zmax >= 150) {    
       const px = (t.dir ? 1 - S.topKm / (sc.step * (sc.n - 1)) : S.topKm / (sc.step * (sc.n - 1))) * (W - 1), label = `およそ ${Math.round(S.zmax / 10) * 10} m`;
-      c.font = `600 10.5px ${o.font || 'sans-serif'}`; c.textBaseline = 'alphabetic'; const tw = c.measureText(label).width;
+      c.font = `600 10.5px ${o.font || 'sans-serif'}`; c.textBaseline = 'alphabetic'; const tw = textW(label, 10.5);
       c.textAlign = 'left'; c.fillStyle = rgb(o.ink, .8); c.fillText(label, clamp(px - tw / 2, 0, W - tw), 9.5);
     }
     if (o.at != null) { c.fillStyle = rgb(o.ink, .5); c.fillRect(Math.round(o.at * (W - 1)), 12, 1, H - 12); }

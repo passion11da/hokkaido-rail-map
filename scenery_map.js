@@ -109,7 +109,17 @@
       face([0, .28, 0, .5, 1, .5, 1, .28], S2); const wl = vis / (big ? 8 : 4) * .36 * (big ? 1.5 : 1); for (const u of big ? [.13, .74, .86] : [.2, .8]) { const a = q(u, big ? .5 : .32), S = s + (B.s - s) * u; c.fillStyle = D; c.beginPath(); c.ellipse(a[0] - sg * .02 * S, a[1], Math.max(1, wl), (big ? .5 : .32) * S, 0, 0, TAU); c.fill(); c.fillStyle = col([160, 164, 168]); c.beginPath(); c.ellipse(a[0], a[1], Math.max(.6, wl * .5), (big ? .25 : .16) * S, 0, 0, TAU); c.fill(); }
     }
     if (kind === 5) { R(-1.05, 0, .42, 1.5, D); R(.63, 0, .42, 1.5, D); R(-.36, .5, .72, .95, C); poly([-.75, 1.4, -.7, 2.5, .7, 2.5, .75, 1.4], C); poly([-.62, 1.5, -.58, 2.38, .58, 2.38, .62, 1.5], G); }
-    else {
+    else if (B && kind < 2) {    
+      const [z0, u1, zb, u2, u3] = kind ? [.9, .16, 1.05, .28, .97] : [.82, .28, .95, .42, .84], F = (u, a, z) => { const S = s + (B.s - s) * u, w = hw - Math.max(0, (z - .95) / (top - .95)) * .22 * hw; return [x + (B.x - x) * u + a * w * S, y + (B.y - y) * u - z * S]; };
+      const face = (L, f) => { c.fillStyle = f; c.beginPath(); L.forEach((p, i) => { const q = F(p[0], p[1], p[2]); c[i ? 'lineTo' : 'moveTo'](q[0], q[1]); }); c.closePath(); c.fill(); }, bar = (a, b, zl, zh, f, u = 0) => face([[u, a, zl], [u, a, zh], [u, b, zh], [u, b, zl]], f), base = CC[(r * 8) | 0];
+      R(-hw + .04, 0, .22, .5, D); R(hw - .26, 0, .22, .5, D);
+      face([[u2, -1, top], [u3, -1, top], [u3, 1, top], [u2, 1, top]], col(mix(base, [255, 255, 255], .22)));    
+      face([[u1, -1, zb], [u2, -1, top], [u2, 1, top], [u1, 1, zb]], C); const v = q => u1 + (u2 - u1) * q, z = q => zb + (top - zb) * q;
+      face([[v(.08), -.9, z(.08)], [v(.86), -.88, z(.86)], [v(.86), .88, z(.86)], [v(.08), .9, z(.08)]], G); face([[v(.08), -.45, z(.08)], [v(.86), -.25, z(.86)], [v(.86), .05, z(.86)], [v(.08), -.15, z(.08)]], 'rgba(255,255,255,.22)');
+      face([[0, -1, z0], [u1, -1, zb], [u1, 1, zb], [0, 1, z0]], col(mix(base, [255, 255, 255], .12)));    
+      bar(-1, 1, .28, z0, C); bar(-.5, .5, .42, .62, D); bar(-.22, .22, .3, .46, col([238, 240, 232])); bar(-.97, .97, .29, .35, D);
+      bar(-.95, -.56, .6, .76, col([240, 242, 236], 1)); bar(.56, .95, .6, .76, col([240, 242, 236], 1));
+    } else {
       R(-hw + .04, 0, .22, .5, D); R(hw - .26, 0, .22, .5, D);
       poly([-hw, .28, -hw, .95, -hw * .82, top - .06, -hw * .7, top, hw * .7, top, hw * .82, top - .06, hw, .95, hw, .28], C);
       poly(big ? [-hw * .88, 1.55, -hw * .84, 2.7, hw * .84, 2.7, hw * .88, 1.55] : [-hw * .88, .98, -hw * .7, top - .12, hw * .7, top - .12, hw * .88, .98], G);
@@ -129,14 +139,15 @@
   const roadD = (rs, r, u) => {
     if (u >= r[0] && u <= r[1]) { const i = Math.min(r[1] - 1, Math.floor(u)); if (i < r[0]) return r[2][0] / 1000; const q = u - i; return (r[2][i - r[0]] * (1 - q) + r[2][i + 1 - r[0]] * q) / 1000; }
     if (!r.ex) r.ex = [0, 1].map(b => { const e = b ? r[1] : r[0], d = r[2][b ? r[1] - r[0] : 0]; for (const n of rs) if (n !== r) { const e2 = b ? n[0] : n[1], g = b ? e2 - e : e - e2; if (g > 0 && g <= 2 && Math.abs(n[2][b ? 0 : n[1] - n[0]] - d) < 60) return b ? { g, d: n[2][0], d0: d } : { g: 0, d0: d }; } return { g: -1, d0: d }; });    
-    const b = u > r[1] ? 1 : 0, n = b ? u - r[1] : r[0] - u, x = r.ex[b]; if (x.g >= 0) return n <= x.g ? (x.d0 + (x.d - x.d0) * n / x.g) / 1000 : null;
+    const b = u > r[1] ? 1 : 0, n = b ? u - r[1] : r[0] - u, x = r.ex[b]; if (x.g < 0 && r.sea && r.sea[b]) return n <= 1 ? x.d0 / 1000 : null;    
+    if (x.g >= 0) return n <= x.g ? (x.d0 + (x.d - x.d0) * n / x.g) / 1000 : null;
     const d = x.d0 / 1000 + .034 * n * n + .006 * n; return d < .25 ? d : null;
   };
    
   const lift = (G, y, d) => { const e = y - G.H * (G.se.snow ? .8 : .85), m = 1.7 * G.f / (d * 1000); return e <= 0 || G.flag(Math.round(G.pos)) === 'b' ? 0 : e < m ? e : Math.max(0, 2 * m - e); };
 
   const strip = (c, pts, o, f) => { c.fillStyle = f; c.beginPath(); pts.forEach((p, q) => { const dx = (p[2] - p[0]) * o, dy = (p[3] - p[1]) * o; c[q ? 'lineTo' : 'moveTo'](p[0] - dx, p[1] - dy); }); for (let q = pts.length - 1; q >= 0; q--) { const p = pts[q]; c.lineTo(p[2] + (p[2] - p[0]) * o, p[3] + (p[3] - p[1]) * o); } c.closePath(); c.fill(); };
-  function paintRoad(G, pts, km, cls, line, shore) {
+  function paintRoad(G, pts, km, cls, line, shore, eW) {
   const { c } = G;    
     if (shore) strip(c, pts, .7, rgb(G.air(G.se.snow ? G.lit([226, 232, 242], 1) : G.lit([104, 124, 70]), km)));    
     else if (G.se.snow) { strip(c, pts, .16, rgb(G.air(G.lit([250, 252, 255], 1), km))); strip(c, pts, .07, rgb(G.air(G.lit([170, 186, 216], 1), km))); }    
@@ -148,7 +159,7 @@
       c.strokeStyle = rgb(G.air(G.lit([246, 249, 253], 1), km), .8); c.lineWidth = clamp(wR * .035, .7, 3); at(.5); c.stroke(); return;
     }
     if (!line) return;
-    c.strokeStyle = rgb(G.air(G.lit([232, 232, 224], .6), km), G.se.snow ? .25 : .8); for (const o of [.06, .94]) { c.lineWidth = Math.max(.7, Math.abs(pts[0][3] - pts[0][1] + (pts[0][2] - pts[0][0]) * .04) * .035); c.beginPath(); pts.forEach((p, q) => c[q ? 'lineTo' : 'moveTo'](p[0] + (p[2] - p[0]) * o, p[1] + (p[3] - p[1]) * o)); c.stroke(); }
+    c.strokeStyle = rgb(G.air(G.lit([232, 232, 224], .6), km), G.se.snow ? .25 : .8); for (const o of [.06, .94]) { c.lineWidth = eW || Math.max(.7, Math.abs(pts[0][3] - pts[0][1] + (pts[0][2] - pts[0][0]) * .04) * .035); c.beginPath(); pts.forEach((p, q) => c[q ? 'lineTo' : 'moveTo'](p[0] + (p[2] - p[0]) * o, p[1] + (p[3] - p[1]) * o)); c.stroke(); }
   }
 
    
@@ -162,7 +173,11 @@
       for (let q = 0; q <= n; q++) { const d = dS * Math.pow(d1 / dS, q / n), i = crossI(x, side, d, step), hq = hw * taper(d), a = i - hq, b = i + hq; pts.push([px(a, d), yAt(a, d), px(b, d), yAt(b, d)]); }
       if (Math.max(pts[0][0], pts[0][2], pts[n][0]) < -50 || Math.min(pts[0][0], pts[0][2], pts[n][0]) > W + 50) continue;
       paint(pts, d1, x[1], x[2] >= 3);
-      if (x[2] >= 3 && x[1] <= 2 && !G.se.snow) { c.strokeStyle = rgb(G.air(G.lit([230, 196, 84], .5), d1), .8); c.lineWidth = Math.max(.8, G.f * .00015 / dN * .5); c.setLineDash([G.f * .0006 / dN, G.f * .0004 / dN]); c.beginPath(); pts.forEach((p, q) => c[q ? 'lineTo' : 'moveTo']((p[0] + p[2]) / 2, (p[1] + p[3]) / 2)); c.stroke(); c.setLineDash([]); }
+      if (x[2] >= 3 && x[1] <= 2 && !G.se.snow) {    
+        const mid = d => { const i = crossI(x, side, d, step); return [px(i, d), yAt(i, d), .08 * taper(d) * G.f / (d * 1000) / sn]; }, p5 = .005 * sn; c.fillStyle = rgb(G.air(G.lit([230, 196, 84], .5), d1), .8); c.beginPath();
+        for (let q = Math.floor(dS / p5 / 2); q * 2 * p5 < d1; q++) { const e0 = Math.max(dS, q * 2 * p5), e1 = Math.min(d1, (q * 2 + 1) * p5); if (e1 <= e0) continue; const A = mid(e1), B = mid(e0), a = Math.max(.35, A[2]), b = Math.max(.35, B[2]); c.moveTo(A[0] - a, A[1]); c.lineTo(A[0] + a, A[1]); c.lineTo(B[0] + b, B[1]); c.lineTo(B[0] - b, B[1]); c.closePath(); }
+        c.fill();
+      }
     }
      
     for (const x of G.near) if (x[3] && Math.abs(x[0] / step - G.pos) < G.half + 4) {
@@ -173,8 +188,10 @@
      
     for (const r of M.p[side]) {
       const a = Math.max(r[0] - 3, G.pos - G.half), b = Math.min(r[1] + 3, G.pos + G.half); if (b <= a) continue;
+      if (!r.sea) r.sea = [0, 1].map(b => [1, 2, 3].some(n => [1, 2].some(k => 'Sl'.includes(G.landAt(b ? r[1] + n : r[0] - n, k) || '-'))));
+      const thin = u => u < r[0] && r.sea[0] ? Math.max(.02, 1 - (r[0] - u)) : u > r[1] && r.sea[1] ? Math.max(.02, 1 - (u - r[1])) : 1;
       const w = Math.max(2, r[4]), wd = WM[w] / 2000, D = u => roadD(M.p[side], r, u), st = G.k ? .5 : .25, seg = [], cl = d => Math.max(d - wd, .0125);    
-      const at0 = (u, d) => { const q = d + wd, n = Math.max(cl(d), dN), yn = yAt(u, n), up = G.k ? 0 : lift(G, yn, n); seg.push([px(u, q), yAt(u, q) - up, px(u, n), yn - up, u, d]); };
+      const at0 = (u, d) => { const h = wd * thin(u), q = d + h, n = Math.max(d - h, .0125, dN), yn = yAt(u, n), up = G.k ? 0 : lift(G, yn, n); seg.push([px(u, q), yAt(u, q) - up, px(u, n), yn - up, u, d]); };
       let u0 = null, d0 = null; const inB = d => d !== null && cl(d) >= dN && cl(d) < dF && d <= .25;
       for (let z = Math.floor(a / st); z <= Math.ceil(b / st); z++) {    
         const u = z * st, d = D(u), v = inB(d);
@@ -182,19 +199,38 @@
         if (v) at0(u, d); u0 = u; d0 = d;
       }
       if (seg.length > 1) draw(seg);
+       
+      function edgeH(sg) { const u = clamp(G.pos, sg[0][4], sg[sg.length - 1][4]); let z = 0; while (z < sg.length - 2 && sg[z + 1][4] < u) z++; const a = sg[z], b = sg[z + 1], v = clamp((u - a[4]) / (b[4] - a[4] || 1), 0, 1), h = p => Math.abs(p[3] - p[1]); return h(a) + (h(b) - h(a)) * v; }
       function draw(sg) {
-        const km = sg[0][5]; paint(sg, km, r[3], w >= 3, G.flag(Math.round(G.pos)) !== 'b' && sg.some(p => 'Sl'.includes(G.landAt(Math.round(p[4]), G.k) || '-')));
+        const km = sg[0][5]; paint(sg, km, r[3], w >= 3, G.flag(Math.round(G.pos)) !== 'b' && sg.some(p => 'Sl'.includes(G.landAt(Math.round(p[4]), G.k) || '-')), Math.max(.7, .035 * edgeH(sg)));
         const s0 = G.f / (km * 1000);
         if (G.flag(Math.round(G.pos)) === 'b') {    
           const k = colOf(G, km), h = 1.3 * s0; c.fillStyle = k([150, 154, 156], .2); c.beginPath(); sg.forEach((p, q) => c[q ? 'lineTo' : 'moveTo'](p[2], p[3])); for (let q = sg.length - 1; q >= 0; q--) c.lineTo(sg[q][2], sg[q][3] + h); c.closePath(); c.fill();
           c.strokeStyle = k([226, 230, 232], .5); c.lineWidth = Math.max(1, .3 * s0); c.beginPath(); sg.forEach((p, q) => c[q ? 'lineTo' : 'moveTo'](p[2], p[3] - .75 * s0)); c.stroke();
           for (let n = Math.ceil(sg[0][4] / .3); n * .3 < sg[sg.length - 1][4]; n++) { const u = n * .3, d = (D(u) || .02) - wd; c.fillStyle = k([128, 132, 134], .1); c.fillRect(px(u, d) - .7 * s0, yAt(u, Math.max(d, dN)) + h, 1.4 * s0, 2.6 * s0); }
         }
-        if (w >= 3 && !G.se.snow) { c.strokeStyle = rgb(G.air(G.lit(r[3] === 1 ? [232, 200, 90] : [230, 230, 222], .5), km), .75); c.lineWidth = Math.max(.7, .16 * s0 * .4); c.setLineDash([5 * s0, 5 * s0]); c.lineDashOffset = -G.fwd * (G.pos * step * 1000 * s0) % (10 * s0); c.beginPath(); sg.forEach((p, q) => c[q ? 'lineTo' : 'moveTo']((p[0] + p[2]) / 2, (p[1] + p[3]) / 2)); c.stroke(); c.setLineDash([]); }
+        if (w >= 3 && !G.se.snow) {    
+          const mid = (p, d) => { const t = Math.max(d - wd, .0125) / (2 * d); return [p[0] + (p[2] - p[0]) * t, p[1] + (p[3] - p[1]) * t]; }, U = .01 / step, L0 = sg[0], L1 = sg[sg.length - 1]; let z = 0;
+          const pt = u => { while (z < sg.length - 2 && sg[z + 1][4] < u) z++; while (z > 0 && sg[z][4] > u) z--; const a = sg[z], b = sg[z + 1], v = clamp((u - a[4]) / (b[4] - a[4] || 1), 0, 1), A = mid(a, a[5]), B = mid(b, b[5]); return [A[0] + (B[0] - A[0]) * v, A[1] + (B[1] - A[1]) * v, a[5] + (b[5] - a[5]) * v]; };
+          c.strokeStyle = rgb(G.air(G.lit(r[3] === 1 ? [232, 200, 90] : [230, 230, 222], .5), km), .75); c.lineCap = 'butt';
+          for (let n = Math.floor(L0[4] / U); n * U < L1[4]; n++) {
+            const u0 = Math.max(L0[4], n * U), u1 = Math.min(L1[4], (n + .5) * U); if (u1 <= u0) continue; const A = pt(u0), B = pt(u1); if (Math.max(A[0], B[0]) < -5 || Math.min(A[0], B[0]) > W + 5) continue;
+            c.lineWidth = Math.max(.7, .064 * G.f / (A[2] * 1000)); c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke();
+          }
+        }
          
         const lo = Math.min(sg[0][4], sg[sg.length - 1][4]), hi = Math.max(sg[0][4], sg[sg.length - 1][4]);
         const at = u => D(u) || .25;
         if (r[3] <= 2) for (let n = Math.ceil(lo / .8); n * .8 < hi; n++) { const u = n * .8, d = at(u) + wd + .001; G.things.push({ type: 'map', fn: yab, x: px(u, d), dk: d, y: yAt(u, Math.min(d, dF)), key: n, red: true }); }
+         
+        if (r[3] <= 2 && w >= 3 && G.flag(Math.round(G.pos)) !== 'b') {
+          const sp = .004 / step, foot = u => { const q = D(u); if (q === null) return null; const e = q - wd - .0007; if (e < .0095 || e < dN - .004 || e > .12) return null; const m = Math.max(e, dN), y = yAt(u, m), Y = y - (G.k ? 0 : lift(G, y, m)); return Y > G.H * .87 ? null : [px(u, e), Y, G.f / (e * 1000), e]; };
+          const open = (u, e) => G.near.some(x => !x[3] && Math.abs(u - crossI(x, side, e, step)) * step < WM[x[2]] / 2000 / Math.max(.35, Math.abs(Math.sin(x[4] * Math.PI / 180))) + .005), on = n => hash(Math.floor(n / 30), 1571 + r[3]) < .42;
+          for (let n = Math.ceil(lo / sp); (n + 1) * sp < hi; n++) {
+            if (!on(n)) continue; const A = foot(n * sp), B = foot((n + 1) * sp); if (!A || !B || Math.max(A[0], B[0]) < -20 || Math.min(A[0], B[0]) > W + 20 || open(n * sp, A[3]) || open((n + 1) * sp, B[3])) continue;
+            G.things.push({ type: 'map', fn: grail, x: (A[0] + B[0]) / 2, dk: Math.min(A[3], B[3]), y: Math.max(A[1], B[1]), A, B, key: n });
+          }
+        }
          
         const gap = r[3] === 4 ? .16 : r[3] === 1 ? .22 : r[3] === 2 ? .5 : 1.3, few = G.hour < 5 || G.hour >= 23 ? .25 : G.hour < 7 || G.hour >= 20 ? .55 : 1;
         for (const lane of [-1, 1]) {
@@ -212,6 +248,16 @@
   };
   const colOf = (env, km) => (a, emi) => rgb(env.air(env.lit(a, emi || .1), km));
   const car = (c, th, env) => { const s = env.f / (th.dk * 1000); if (th.x < -12 * s || th.x > env.W + 12 * s) return; if (s < 1.2) { c.fillStyle = colOf(env, th.dk)(CC[(th.r * 8) | 0]); c.fillRect(th.x - 2.2 * s, th.y - 1.5 * s, 4.4 * s, 1.4 * s); return; } if (th.al < 1) { c.save(); c.globalAlpha *= th.al; } carSide(c, th.x, th.y, s, th.dir, th.kind, th.r, colOf(env, th.dk), env.night, th.dk); if (th.al < 1) c.restore(); };
+   
+  const grail = (c, th, env) => {
+    const { A, B } = th, k = colOf(env, th.dk), se = env.se, s = A[2]; if (s < 2.5) return;
+    const quad = (a, b, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(A[0], A[1] - a * A[2]); c.lineTo(B[0] + (B[0] > A[0] ? .6 : -.6), B[1] - a * B[2]); c.lineTo(B[0] + (B[0] > A[0] ? .6 : -.6), B[1] - b * B[2]); c.lineTo(A[0], A[1] - b * A[2]); c.closePath(); c.fill(); };
+    if (!se.snow && env.night < .7) quad(.05, -.14, 'rgba(24,34,22,.22)');    
+    for (const p of [A, B]) { const w = Math.max(1, .13 * p[2]); c.fillStyle = k([128, 132, 134]); c.fillRect(p[0] - w / 2, p[1] - .68 * p[2], w, .7 * p[2]); c.fillStyle = k([92, 96, 100]); c.fillRect(p[0], p[1] - .68 * p[2], w / 2, .7 * p[2]); }
+    quad(.76, .42, k([190, 194, 194], .3)); quad(.76, .69, k([232, 234, 232], .5)); if (s > 9) { quad(.62, .55, k([146, 152, 154], .2)); quad(.55, .49, k([218, 220, 220], .4)); }
+    if (se.snow) quad(.82, .73, k([246, 249, 253], 1));
+    if (s > 9) for (const p of [A, B]) tuft({ c, se, lit: env.lit, air: env.air }, p[0], p[1] + .06 * p[2], s * .42, 5, th.key * 3 + (p === B ? 1 : 0), th.dk);
+  };
   const yab = (c, th, env) => {
     const s = env.f / (th.dk * 1000), k = colOf(env, th.dk), h = 5 * s; if (h < 5 || th.x < -40 || th.x > env.W + 40) return; const w = Math.max(1, .11 * s);
     for (let q = 0; q < 6; q++) { c.fillStyle = k(q & 1 ? [238, 238, 234] : [206, 56, 44], .4); c.fillRect(th.x - w / 2, th.y - h * (q + 1) / 6, w, h / 6 + .5); }
@@ -254,6 +300,11 @@
       strip(c, E, 0, rgb(G.lit(sg < 0 ? gr : mix(gr, [40, 60, 60], .14), em))); strip(c, E.map(e => [e[0], e[1], e[0] + (e[2] - e[0]) * .3, e[1] + (e[3] - e[1]) * .3]), 0, rgb(G.lit(se.snow ? [250, 252, 255] : mix(gr, [214, 206, 150], .3), em)));
     }
     G.nr = hash(Math.round(x[0] * 100), 1510); paintRoad(G, pts, .015, x[1], x[2] >= 3);
+    if (x[2] >= 3 && x[1] <= 2 && !se.snow) {    
+      const p5 = .005 * Math.max(.35, Math.abs(Math.sin(x[4] * Math.PI / 180))), P = d => [T.X(d, 0), T.Y(d), Math.max(.5, .08 * f / (T.D(d) * 1000))]; c.fillStyle = rgb(G.lit([230, 196, 84], .5), .8); c.beginPath();
+      for (let q = Math.floor(.0108 / p5 / 2); q * 2 * p5 < T.d0; q++) { const e0 = Math.max(.0108, q * 2 * p5), e1 = Math.min(T.d0, (q * 2 + 1) * p5); if (e1 <= e0) continue; const A = P(e1), B = P(e0); c.moveTo(A[0] - A[2], A[1]); c.lineTo(A[0] + A[2], A[1]); c.lineTo(B[0] + B[2], B[1]); c.lineTo(B[0] - B[2], B[1]); c.closePath(); }
+      c.fill();
+    }
      
     { const d = .0098, y = T.Y(d), y2 = T.Y(.0094), a = T.X(d, -T.hw), b = T.X(d, T.hw); c.fillStyle = rgb(G.lit([236, 236, 230], .5), se.snow ? .4 : .85); c.fillRect(Math.min(a, b) + Math.abs(b - a) * .08, y, Math.abs(b - a) * .84, Math.max(3, y2 - y)); }
   }

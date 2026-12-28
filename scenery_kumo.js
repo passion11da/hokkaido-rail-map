@@ -1,5 +1,9 @@
 
 
+
+
+window.textW = (s, px) => { let w = 0; for (const ch of String(s)) w += ch.charCodeAt(0) > 0x2e7f ? 1 : /[0-9]/.test(ch) ? .59 : /[mMW]/.test(ch) ? .88 : /[A-Z]/.test(ch) ? .66 : /[,.:;'| ilj()]/.test(ch) ? .32 : .56; return w * px; };
+window.pxOf = c => parseFloat((/([\d.]+)px/.exec(c.font) || [0, 12])[1]);
 (() => {
   'use strict';
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

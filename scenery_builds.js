@@ -628,8 +628,8 @@
   function urbDims(th, urb) {
     const key = th.key, pal = Math.min(2, th.r3 * 3 | 0);
     if (urb === 'H') {
-      let v = hash(key, 21) * 7 | 0; if (hash(key, 22) < .07) v = 7; if (v === 5 && hash(key, 24) < .6) v = 1 + (hash(key, 25) * 3 | 0);    
-      const T = HV[v], n = Math.round(T[0] + (T[1] - T[0]) * q3(th.r2)), wm = Math.round(T[2] + (T[3] - T[2]) * q3(th.r1));
+      let v = hash(key, 21) * 7 | 0; if (hash(key, 22) < .07 && !(th.cap < 15)) v = 7; if (v === 5 && hash(key, 24) < .6) v = 1 + (hash(key, 25) * 3 | 0);    
+      const T = HV[v], n = Math.min(th.cap || 99, Math.round(T[0] + (T[1] - T[0]) * q3(th.r2))), wm = Math.round(T[2] + (T[3] - T[2]) * q3(th.r1));
       return { kind: 'H', v, wm, n, g0: T[4], fl: T[5], hm: T[4] + (n - 1) * T[5], pal, top: 9, mx: 3 };
     }
     if (urb === 'D') {

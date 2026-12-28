@@ -264,20 +264,6 @@
     if (!se.snow) { g.strokeStyle = rgb(C([100, 150, 70], 0, .3), .9); g.lineWidth = 1.1; for (let i = 0; i < 6; i++) { const x = w * (.1 + .85 * rnd()); g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + (rnd() - .5) * 5, h * .85, x + (rnd() - .5) * 10, h * (.55 + .2 * rnd())); g.stroke(); } }    
     else { g.fillStyle = rgb(C([240, 244, 250], 0, 1, .5), .95); g.fillRect(w * .03, h * .055, w * .96, h * .03); g.beginPath(); g.ellipse(w * .5, h * 1, w * .5, h * .12, 0, Math.PI, TAU); g.fill(); }
   }
-  function pGuard(g, w, h, rnd, C, se) {    
-    const gal = [186, 190, 190];
-    g.fillStyle = rgb(C([70, 74, 78], 0, 0), 1); g.fillRect(0, h * .18, w * .04, h * .82);
-    g.fillStyle = rgb(C(gal, 0, 0), 1); g.fillRect(0, h * .12, w, h * .36);
-    g.fillStyle = rgb(C([236, 238, 236], .4, 1), 1); g.fillRect(0, h * .12, w, h * .09);
-    g.fillStyle = rgb(C([120, 126, 128], -.6, 0), 1); g.fillRect(0, h * .27, w, h * .07); g.fillStyle = rgb(C([226, 228, 226], .4, 1), 1); g.fillRect(0, h * .36, w, h * .06);
-    g.fillStyle = rgb(C([100, 106, 108], -.6, 0), .7); g.fillRect(0, h * .45, w, h * .03);
-    g.fillStyle = rgb(C([240, 190, 60], 0, .6, .3), 1); g.fillRect(w * .5, h * .21, w * .045, h * .07);
-    g.fillStyle = rgb(C([90, 96, 98], 0, 0), 1); g.fillRect(w * .01, h * .2, 2, 2); g.fillRect(w * .01, h * .38, 2, 2);
-    g.strokeStyle = rgb(C([156, 100, 60], 0, .2), .4); g.lineWidth = 1; for (let i = 0; i < 4; i++) { const x = w * (.1 + .8 * rnd()); g.beginPath(); g.moveTo(x, h * .3); g.lineTo(x + 2, h * .46); g.stroke(); }
-    if (se.snow) { g.fillStyle = rgb(C([240, 244, 250], 0, 1, .5), .95); g.fillRect(0, h * .08, w, h * .06); g.beginPath(); g.ellipse(w * .5, h, w * .55, h * .22, 0, Math.PI, TAU); g.fill(); }
-  }
-
-
    
   function pReed(g, w, h, rnd, C, se) {
     const dead = se.snow || se.late || se.autumn, gcol = dead ? [178, 152, 100] : se.spring ? [128, 150, 84] : [84, 132, 66];
@@ -779,22 +765,13 @@
   }
   function fenceRow(R, C, yOf, mapX, range, pxm, segKind, dk) {
     const { c, W } = R, se = R.se, Lm = 2.5, Hm = 1.5;
-    const fence = segKind < .62, guard = segKind > .4 && !R.noRoad;    
+    const fence = segKind < .62;    
     if (fence) {
       const dm = 7.4, yb = yOf(dm), hpx = Hm * pxm(dm) * K, asp = Lm / (Hm * K), [lo, hi] = range(dm, 300);
       for (let i = Math.floor(lo / Lm); i <= Math.ceil(hi / Lm); i++) {
         const x = mapX((i + .5) * Lm, dm), vr = (hash(i, 411) * 3) | 0;
         if (x < -hpx * asp || x > W + hpx * asp) continue;
         const sp_ = spr(R, 'fence' + dk, vr, hpx, asp, (g, w, h, rnd) => pFence(g, w, h, rnd, C, se));
-        if (sp_) P.put(c, sp_, x, yb + 1, hpx, false);
-      }
-    }
-    if (guard) {
-      const dm = 10.6, Lg = 2.0, Hg = .8, yb = yOf(dm), hpx = Hg * pxm(dm) * K, asp = Lg / (Hg * K), [lo, hi] = range(dm, 300);
-      for (let i = Math.floor(lo / Lg); i <= Math.ceil(hi / Lg); i++) {
-        const x = mapX((i + .5) * Lg, dm);
-        if (x < -hpx * asp || x > W + hpx * asp) continue;
-        const sp_ = spr(R, 'guard' + dk, 0, hpx, asp, (g, w, h, rnd) => pGuard(g, w, h, rnd, C, se));
         if (sp_) P.put(c, sp_, x, yb + 1, hpx, false);
       }
     }
